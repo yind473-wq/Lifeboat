@@ -6,7 +6,7 @@ from .verify import verify as _verify, PROFILES
 from .handoff import check as _check
 from .audit import audit as _audit
 
-__version__ = "0.9.0"
+__version__ = "1.0.0rc1"
 __all__ = ["verify_bundle", "verify_handoff", "audit_repository",
            "execute_bundle", "__version__"]
 

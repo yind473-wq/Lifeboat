@@ -1,3 +1,10 @@
+# v1.0.0rc1
+
+- Harden path and manifest validation; reject directory case collisions and duplicate JSON keys.
+- Retain legacy bundle v1 compatibility, including manifests without a display name.
+- Add browser-core and Python compatibility fixtures, quick start and security documentation.
+- Refresh browser version and distinguish actual synthetic Docker tests from arbitrary application verification.
+
 # v0.9.0 preview
 
 - Add optional local stdio MCP adapter with two read-only verification tools and explicit workspace scope.

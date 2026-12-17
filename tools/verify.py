@@ -31,7 +31,7 @@ def require(ok, message):
 
 
 def safe_path(path):
-    require(isinstance(path, str) and path and len(path.encode('utf-8')) <= 4096,
+    require(isinstance(path, str) and path and len(path.encode('utf-8')) <= 4096 and not path.startswith('\ufeff'),
             'invalid path')
     require(not any(c in path for c in '\\:') and not any(ord(c) < 32 for c in path),
             'unsafe path')
@@ -46,6 +46,29 @@ def unique_json(pairs):
         require(k not in obj, 'duplicate JSON key')
         obj[k] = v
     return obj
+
+
+def check_paths(paths):
+    """Check full paths and directory prefixes for portable collisions."""
+    all_paths, files = {}, set()
+    for path in paths:
+        safe_path(path)
+        parts = path.split('/')
+        for i in range(1, len(parts) + 1):
+            prefix = '/'.join(parts[:i])
+            key = prefix.upper().lower()
+            is_file = i == len(parts)
+            require(key not in all_paths or all_paths[key] == prefix,
+                    'case-conflicting path')
+            require(key not in files and (not is_file or key not in all_paths),
+                    'duplicate or file/directory conflict')
+            all_paths[key] = prefix
+            if is_file:
+                files.add(key)
+
+
+def reject_constant(value):
+    raise ValueError('non-JSON constant')
 
 
 def inspect_bundle(archive, dest):
@@ -63,13 +86,15 @@ def inspect_bundle(archive, dest):
             require(name.casefold() not in folded, 'duplicate or case-conflicting entry')
             folded.add(name.casefold())
             names[name] = i
+        check_paths(names)
         require('lifeboat.json' in names, 'manifest missing')
         require(names['lifeboat.json'].file_size <= MAX_META, 'manifest too large')
         require(sum(i.file_size for n, i in names.items() if n != 'lifeboat.json') <= MAX_CONTENT,
                 'content too large')
-        manifest = json.loads(z.read('lifeboat.json').decode('utf-8'), object_pairs_hook=unique_json)
+        manifest = json.loads(z.read('lifeboat.json').decode('utf-8'), object_pairs_hook=unique_json, parse_constant=reject_constant)
         require(isinstance(manifest, dict) and manifest.get('schema') == 'lifeboat.bundle.v1',
                 'unsupported manifest')
+        require('name' not in manifest or isinstance(manifest['name'], str), 'invalid name')
         rows = manifest.get('files')
         require(isinstance(rows, list) and len(rows) <= MAX_FILES and isinstance(manifest.get('omitted'), list),
                 'invalid manifest lists')
@@ -156,7 +181,7 @@ def verify(archive, profile=None, image=None, timeout=120):
                     report['execution']['reason'] = 'bundle did not explicitly exclude suspected sensitive files'
                 else:
                     report['execution'].update(execute(source, image or '', profile, timeout))
-    except (ValueError, OSError, RuntimeError, zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error) as exc:
+    except (ValueError, OSError, RuntimeError, zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error, RecursionError) as exc:
         if report['integrity']['status'] != 'passed':
             report['integrity'] = {'status': 'failed', 'reason': str(exc)}
         else:
