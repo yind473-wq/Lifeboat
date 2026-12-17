@@ -33,6 +33,14 @@ jobs:
           V="$RUNNER_TEMP/lifeboat-venv/bin"
           "$V/python" -m pip install '.[mcp]'
           "$V/python" tests/mcp_smoke.py /tmp/lifeboat-fixture
+      - name: Build candidate wheel
+        run: |
+          "$RUNNER_TEMP/lifeboat-venv/bin/python" -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/lifeboat-dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifeboat-candidate-wheel
+          path: ${{ runner.temp }}/lifeboat-dist/*.whl
+          if-no-files-found: error
   docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 8

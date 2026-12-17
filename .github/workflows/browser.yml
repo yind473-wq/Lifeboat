@@ -1,0 +1,25 @@
+name: Browser end-to-end tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install browser test dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/lifeboat-browser"
+          V="$RUNNER_TEMP/lifeboat-browser/bin"
+          "$V/python" -m pip install 'playwright>=1.51,<2'
+          "$V/python" -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Run real browser interaction and download tests
+        run: |
+          "$RUNNER_TEMP/lifeboat-browser/bin/python" tests/browser_e2e.py --engine ${{ matrix.engine }}

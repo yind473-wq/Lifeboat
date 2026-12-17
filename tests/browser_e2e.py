@@ -1,0 +1,151 @@
+"""Exercise the real web UI, downloads and local-only processing in Playwright."""
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path not in ("/", "/index.html"):
+            self.send_error(404)
+            return
+        data = (ROOT / "index.html").read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+def fixture(path, changed=False):
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("index.html", '<img src="assets/icon.png"><img src="https://example.invalid/remote.png">')
+        z.writestr("README.md", "# Updated" if changed else "# Original")
+        z.writestr("中文/说明.txt", "测试")
+        z.writestr(".env", "API_KEY=synthetic-fixture-only")
+        if not changed:
+            z.writestr("assets/icon.png", bytes([0, 255, 127, 3]))
+
+def download(page, selector, path, expected):
+    with page.expect_download(timeout=30000) as info:
+        page.locator(selector).click()
+    result = info.value
+    assert result.suggested_filename == expected, result.suggested_filename
+    result.save_as(path)
+
+def verify(path):
+    p = subprocess.run([sys.executable, str(ROOT/"tools/verify.py"), str(path)],
+                       check=True, capture_output=True, text=True)
+    r = json.loads(p.stdout)
+    assert r["integrity"]["status"] == "passed"
+    assert r["execution"]["status"] == "not-run"
+
+def test(browser_type, origin, work, mobile):
+    browser = browser_type.launch()
+    settings = {"accept_downloads": True}
+    if mobile:
+        settings.update(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    context = browser.new_context(**settings)
+    external, errors = [], []
+    def route(r):
+        if r.request.url.startswith(origin + "/"):
+            r.continue_()
+        else:
+            external.append(r.request.url)
+            r.abort()
+    context.route("**/*", route)
+    page = context.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(origin + "/")
+    expect(page.locator("#status")).to_contain_text("等待导入")
+    page.locator("#demo").click()
+    expect(page.locator("#status")).to_contain_text("示例项目检查完成")
+    old_zip, new_zip = work/"old.zip", work/"new.zip"
+    old, new = work/"old.lifeboat", work/"new.lifeboat"
+    fixture(old_zip)
+    fixture(new_zip, True)
+
+    page.locator("#zip").set_input_files(str(old_zip))
+    expect(page.locator("#status")).to_contain_text("静态检查完成", timeout=30000)
+    download(page,"#bundle",old,"project.lifeboat")
+    verify(old)
+    with zipfile.ZipFile(old) as z:
+        assert "project/.env" not in z.namelist()
+        assert "project/中文/说明.txt" in z.namelist()
+        assert z.read("project/assets/icon.png") == bytes([0,255,127,3])
+    page.locator("#ctx-goal").fill("Continue the synthetic fixture")
+    transfer = work/"transfer.zip"
+    download(page,"#transfer",transfer,"lifeboat-transfer.zip")
+    with zipfile.ZipFile(transfer) as z:
+        assert set(z.namelist()) == {"project.lifeboat","handoff.json","HANDOFF.md"}
+        (work/"project.lifeboat").write_bytes(z.read("project.lifeboat"))
+        (work/"handoff.json").write_bytes(z.read("handoff.json"))
+    subprocess.run([sys.executable,str(ROOT/"tools/handoff.py"),
+                    str(work/"project.lifeboat"),str(work/"handoff.json")],check=True)
+
+    page.locator("#zip").set_input_files(str(old))
+    expect(page.locator("#status")).to_contain_text("救生包验证与静态检查完成")
+    restored = work/"restored.zip"
+    download(page,"#restore",restored,"restored-project.zip")
+    with zipfile.ZipFile(restored) as z:
+        assert z.read("assets/icon.png") == bytes([0,255,127,3])
+
+    page.locator("#zip").set_input_files(str(new_zip))
+    expect(page.locator("#status")).to_contain_text("静态检查完成")
+    download(page,"#bundle",new,"project.lifeboat")
+    page.locator("#compareOld").set_input_files(str(old))
+    page.locator("#compareNew").set_input_files(str(new))
+    page.locator("#compareRun").click()
+    expect(page.locator("#compareStatus")).to_contain_text("两个归档完整性已校验",timeout=30000)
+    comparison=work/"comparison.json"
+    download(page,"#compareExport",comparison,"lifeboat-comparison.json")
+    r=json.loads(comparison.read_text(encoding="utf-8"))
+    assert r["counts"]["modified"] == 1, r
+    assert any(x["kind"]=="asset-absent" for x in r["risks"]), r
+    assert r["execution"] == "not-run"
+
+    bad=work/"bad.lifeboat"
+    with zipfile.ZipFile(old) as source, zipfile.ZipFile(bad,"w") as target:
+        for info in source.infolist():
+            data=source.read(info)
+            if info.filename=="project/README.md":
+                data=b"# Tampered"
+            target.writestr(info.filename,data)
+    page.locator("#zip").set_input_files(str(bad))
+    expect(page.locator("#status")).to_contain_text("导入失败")
+    expect(page.locator("#result")).to_be_hidden()
+    assert not errors, errors
+    assert not external, external
+    context.close()
+    browser.close()
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--engine",choices=["chromium","webkit"],required=True)
+    args=p.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as pw:
+                test(getattr(pw,args.engine),f"http://127.0.0.1:{server.server_port}",
+                     Path(tmp),args.engine=="webkit")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+    print("PASS real browser UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",args.engine)
+
+if __name__=="__main__":
+    main()

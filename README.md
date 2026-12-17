@@ -1,4 +1,4 @@
-# Lifeboat / 项目救生舱 v1.0.0rc1
+# Lifeboat / 项目救生舱 v1.0.0rc2
 
 Local-first project recovery audit and portable project bundle.
 
@@ -79,3 +79,7 @@ Expose only bundle and handoff verification through a local stdio MCP server. In
 ## v1.0 RC1: compatibility and release readiness
 
 The browser and Python verifier now reject ambiguous paths (including case-conflicting directory prefixes), duplicate manifest keys and noncanonical archive paths more consistently. Older well-formed bundle v1 and handoff v1 remain the intended supported formats; unsafe archives may now be rejected. Added compatibility regression tests and user-facing quick start/security documentation. No formal release tag or PyPI publication yet. Stable release requires passing RC CI, independent review and real-device testing.
+
+## v1.0 RC2: real browser and release acceptance
+
+Adds Playwright end-to-end tests in Chromium and mobile-viewport WebKit, including file import/download, independent verification, handoff, comparison, tamper rejection and no external page requests. Improves download anchor lifecycle and keyboard focus. See [RELEASE.md](RELEASE.md) for acceptance requirements. CI also builds a candidate Python wheel for inspection. Mobile viewport WebKit is not real iPhone Safari. Candidate CI results must be checked before release.

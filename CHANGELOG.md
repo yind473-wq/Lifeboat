@@ -1,3 +1,9 @@
+# v1.0.0rc2
+
+- Add actual Chromium and WebKit browser UI integration tests and independent verification of browser downloads.
+- Improve download anchor lifecycle and comparison control keyboard access.
+- Add release acceptance checklist and CI candidate wheel artifact.
+
 # v1.0.0rc1
 
 - Harden path and manifest validation; reject directory case collisions and duplicate JSON keys.
