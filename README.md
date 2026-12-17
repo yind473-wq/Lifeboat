@@ -1,4 +1,4 @@
-# Lifeboat / 项目救生舱 v0.6.0 preview
+# Lifeboat / 项目救生舱 v0.7.0 preview
 
 Local-first project recovery audit and portable project bundle. Open `index.html` in a modern browser or publish it using GitHub Pages (HTTPS). No runtime dependencies, backend, external requests, or project execution. SHA-256 export/verification requires Web Crypto in a secure context.
 
@@ -59,3 +59,9 @@ Select two `.lifeboat` archives in the Time Machine panel. Each archive is indep
 The comparison describes retained archive contents only: omission claims are unverified, path absence does not prove deletion, and changed bytes do not prove functional regression. Project code is never executed. No cloud uploads. Reports can contain sensitive filenames and dependency names; review before sharing. On phones, large archives may exceed browser memory; the comparator releases payload references after each snapshot but cannot force garbage collection. Requires HTTPS or a browser with local Web Crypto and supported ZIP decompression.
 
 Run `node tests/compare.test.cjs` to check real generated archive comparisons, including tamper rejection and ambiguous move candidates.
+
+## v0.7 preview: repository recovery audit
+
+[![Recovery audit workflow](https://github.com/yind473-wq/Lifeboat/actions/workflows/recovery-audit.yml/badge.svg)](https://github.com/yind473-wq/Lifeboat/actions/workflows/recovery-audit.yml)
+
+Use the standalone Python CLI or the composite GitHub Action to inspect committed repository metadata without running project code. It reports lockfile, sensitive-filename, Gitlink, symlink, large-file and root LFS configuration signals as aggregate counts. A green workflow badge is not a build or safety certificate. The default policy reports warnings without failing the job. See [AUDIT.md](AUDIT.md) for installation, privacy and CI policy. The browser UI remains at v0.6; this release adds developer tooling.

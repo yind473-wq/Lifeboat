@@ -1,3 +1,10 @@
+# v0.7.0 preview
+
+- Add committed Git-tree recovery audit CLI, composite GitHub Action and JSON report artifact workflow.
+- Add 11 synthetic Git-repository tests and integration instructions.
+- Report counts and fixed issue codes without paths or source content; never run audited project scripts.
+- Clearly distinguish heuristic findings, workflow status and actual build verification.
+
 # v0.6.0 preview
 
 - Add verified two-bundle comparison, omission-aware file changes, unique identical-content move candidates, asset/lockfile warnings and JS dependency declaration changes.

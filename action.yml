@@ -1,0 +1,22 @@
+name: Lifeboat recovery audit
+description: Read-only static audit of committed project metadata without executing project code.
+inputs:
+  fail-on:
+    description: Exit policy (none or warnings).
+    default: 'none'
+outputs:
+  report:
+    description: Path to the generated JSON report.
+    value: ${{ steps.audit.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: audit
+      shell: bash
+      env:
+        LIFEBOAT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -eu
+        REPORT="$RUNNER_TEMP/lifeboat-audit.json"
+        echo "report=$REPORT" >> "$GITHUB_OUTPUT"
+        python3 -I "$GITHUB_ACTION_PATH/tools/audit.py" --repo "$GITHUB_WORKSPACE" --output "$REPORT" --fail-on "$LIFEBOAT_FAIL_ON"
