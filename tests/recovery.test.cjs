@@ -1,0 +1,21 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto'),path=require('node:path');
+const script=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').split('<script>')[1].split('</script>')[0];
+const ctx={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('for(let id of')),ctx);
+const run=s=>vm.runInContext(s,ctx);let count=0;
+function check(name,files,verify){ctx.fixture=Object.entries(files);let p=run(`(()=>{let files=fixture.map(([p,t])=>entry(p,enc.encode(t)));return recoveryPlan(files,scan(files,'fixture'))})()`);assert.equal(p.status,'plan-only');verify(p.targets,p);count++;console.log('PASS',name);}
+const has=(t,c)=>t.commands.includes(c), project=(dep,scripts={build:'vite build',test:'vitest run'},extra={})=>JSON.stringify({dependencies:dep,scripts,...extra});
+check('React + npm lock',{'app/package.json':project({react:'19'}),'app/package-lock.json':'{}'},t=>{assert.equal(t[0].kind,'React');assert.equal(t[0].root,'app');assert(has(t[0],'npm ci --ignore-scripts'));assert(has(t[0],'npm run build'))});
+check('Remotion + pnpm',{'package.json':project({remotion:'4'},undefined,{packageManager:'pnpm@10.0.0'}),'pnpm-lock.yaml':'lockfileVersion: 9'},t=>{assert.equal(t[0].kind,'Remotion');assert(has(t[0],'pnpm install --frozen-lockfile --ignore-scripts'))});
+check('conflicting lockfiles',{'package.json':project({react:'19'}),'package-lock.json':'{}','pnpm-lock.yaml':'x'},t=>assert.equal(t[0].commands.length,0));
+check('declared manager mismatch',{'package.json':project({},undefined,{packageManager:'pnpm@10'}),'package-lock.json':'{}'},t=>assert.equal(t[0].commands.length,0));
+check('missing lock',{'package.json':project({})},t=>assert.equal(t[0].commands.length,0));
+check('invalid JSON',{'package.json':'{bad'},t=>assert.equal(t[0].commands.length,0));
+check('Python uv',{'pyproject.toml':'[project]\nname="x"','uv.lock':'version = 1'},t=>assert(has(t[0],'uv sync --locked')));
+check('Python requirements',{'requirements.txt':'requests==2.32.4'},t=>assert(has(t[0],'.venv/bin/python -m pip install -r requirements.txt')));
+check('Swift + iOS',{'Package.swift':'// swift-tools-version: 5.9','project.yml':'targets:\n  App:\n    platform: iOS'},t=>{assert(t.some(x=>x.kind==='Swift Package'));assert(t.some(x=>x.kind==='iOS / XcodeGen'))});
+check('static HTML',{'index.html':'<h1>hello</h1>'},t=>assert.equal(t[0].kind,'静态网页'));
+check('unknown project',{'notes.txt':'test'},t=>assert.equal(t.length,0));
+check('excluded directories',{'node_modules/pkg/package.json':'{}','index.html':'<h1>hello</h1>'},t=>assert.equal(t.length,1));
+check('Gradle wrapper missing',{'settings.gradle':'rootProject.name="x"'},t=>assert.equal(t[0].commands.length,0));
+check('fixed commands, no interpolation',{'package.json':project({}, {build:'malicious-placeholder'}, {packageManager:'npm@1;bad'}),'package-lock.json':'{}'},t=>assert(!t[0].commands.some(c=>c.includes('malicious-placeholder')||c.includes(';'))));
+(async()=>{if(process.argv[2]){ctx.input=new File([fs.readFileSync(process.argv[2])],'QCILens.zip');let p=await run(`(async()=>{let f=await readZip(input);return recoveryPlan(f,scan(f,'QCILens'))})()`);assert(p.targets.some(t=>t.kind==='Swift Package'));assert(p.targets.some(t=>t.kind==='iOS / XcodeGen'));if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(p,null,2));console.log('PASS external QCILens ZIP',p.targets.map(t=>t.kind));count++}console.log(`${count} recovery tests passed`);})().catch(e=>{console.error(e);process.exit(1)});
