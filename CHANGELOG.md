@@ -1,3 +1,9 @@
+# v0.6.0 preview
+
+- Add verified two-bundle comparison, omission-aware file changes, unique identical-content move candidates, asset/lockfile warnings and JS dependency declaration changes.
+- Add JSON comparison export and regression tests; preserve existing bundle and handoff formats.
+- Clarify that missing archive files and byte changes do not prove functional regression.
+
 # v0.5.0 preview
 
 - Export a portable handoff ZIP with an exact archive SHA-256 binding, structured user notes and AI-readable Markdown.

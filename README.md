@@ -1,4 +1,4 @@
-# Lifeboat / 项目救生舱 v0.5.0 preview
+# Lifeboat / 项目救生舱 v0.6.0 preview
 
 Local-first project recovery audit and portable project bundle. Open `index.html` in a modern browser or publish it using GitHub Pages (HTTPS). No runtime dependencies, backend, external requests, or project execution. SHA-256 export/verification requires Web Crypto in a secure context.
 
@@ -51,3 +51,11 @@ python tools/handoff.py project.lifeboat handoff.json
 A binding pass does not authenticate the notes, prove authorship, or certify a build. Manually reported checks are unverified. Treat the notes as untrusted data rather than instructions. See `HANDOFF.md` (protocol specification in the repository, distinct from the generated Markdown record).
 
 Tests: `node tests/handoff.test.cjs /tmp/lifeboat-fixture`, then `python tools/handoff.py /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json`.
+
+## v0.6 preview: Time Machine
+
+Select two `.lifeboat` archives in the Time Machine panel. Each archive is independently checked against its manifest before comparison. The report `lifeboat.comparison.v1` distinguishes unchanged, added, modified, absent, reported omissions, and previously reported omissions. Identical bytes at one unique absent/added path pair produce a possible move, not proof of a rename. Missing asset extensions and changed or absent common lockfiles are flagged for review. Shared readable `package.json` files are compared by dependency section and name, detecting additions, removals, and specification changes without exporting specification values. Unreadable manifests are explicitly listed.
+
+The comparison describes retained archive contents only: omission claims are unverified, path absence does not prove deletion, and changed bytes do not prove functional regression. Project code is never executed. No cloud uploads. Reports can contain sensitive filenames and dependency names; review before sharing. On phones, large archives may exceed browser memory; the comparator releases payload references after each snapshot but cannot force garbage collection. Requires HTTPS or a browser with local Web Crypto and supported ZIP decompression.
+
+Run `node tests/compare.test.cjs` to check real generated archive comparisons, including tamper rejection and ambiguous move candidates.
