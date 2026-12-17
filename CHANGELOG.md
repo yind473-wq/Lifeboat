@@ -1,3 +1,9 @@
+# v0.8.0 preview
+
+- Add installable Python package, unified CLI and SDK for bundle verification, handoff verification, committed Git audit and explicit offline execution.
+- Add 8 API/CLI regression tests and installed-package integration checks in CI.
+- Retain existing direct scripts and versioned report schemas; no implicit project execution.
+
 # v0.7.0 preview
 
 - Add committed Git-tree recovery audit CLI, composite GitHub Action and JSON report artifact workflow.

@@ -1,0 +1,41 @@
+"""Lifeboat recovery SDK: reports are versioned JSON-compatible dictionaries."""
+from pathlib import Path
+import subprocess
+
+from .verify import verify as _verify, PROFILES
+from .handoff import check as _check
+from .audit import audit as _audit
+
+__version__ = "0.8.0"
+__all__ = ["verify_bundle", "verify_handoff", "audit_repository",
+           "execute_bundle", "__version__"]
+
+
+def verify_bundle(bundle):
+    """Verify archive integrity without executing project code."""
+    return _verify(Path(bundle))
+
+
+def verify_handoff(bundle, sidecar):
+    """Check a handoff's exact bundle binding and independent integrity."""
+    return _check(Path(bundle), Path(sidecar))
+
+
+def audit_repository(repo="."):
+    """Inspect committed Git metadata only; return a blocked report on read failure."""
+    try:
+        return _audit(Path(repo))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"schema": "lifeboat.repository-audit.v1",
+                "audit": {"status": "blocked"},
+                "execution": {"status": "not-run"},
+                "reason": "unable to read committed Git tree"}
+
+
+def execute_bundle(bundle, *, profile, image, timeout=120):
+    """Explicit opt-in to a fixed offline Docker profile on a disposable host."""
+    if profile not in PROFILES or not isinstance(image, str) or not image:
+        raise ValueError("a supported profile and image are required")
+    if type(timeout) is not int or not 1 <= timeout <= 600:
+        raise ValueError("timeout must be 1–600 seconds")
+    return _verify(Path(bundle), profile, image, timeout)

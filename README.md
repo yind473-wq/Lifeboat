@@ -1,4 +1,4 @@
-# Lifeboat / 项目救生舱 v0.7.0 preview
+# Lifeboat / 项目救生舱 v0.8.0 preview
 
 Local-first project recovery audit and portable project bundle. Open `index.html` in a modern browser or publish it using GitHub Pages (HTTPS). No runtime dependencies, backend, external requests, or project execution. SHA-256 export/verification requires Web Crypto in a secure context.
 
@@ -65,3 +65,7 @@ Run `node tests/compare.test.cjs` to check real generated archive comparisons, i
 [![Recovery audit workflow](https://github.com/yind473-wq/Lifeboat/actions/workflows/recovery-audit.yml/badge.svg)](https://github.com/yind473-wq/Lifeboat/actions/workflows/recovery-audit.yml)
 
 Use the standalone Python CLI or the composite GitHub Action to inspect committed repository metadata without running project code. It reports lockfile, sensitive-filename, Gitlink, symlink, large-file and root LFS configuration signals as aggregate counts. A green workflow badge is not a build or safety certificate. The default policy reports warnings without failing the job. See [AUDIT.md](AUDIT.md) for installation, privacy and CI policy. The browser UI remains at v0.6; this release adds developer tooling.
+
+## v0.8 preview: unified CLI and Python SDK
+
+Install from this reviewed source checkout using `python -m pip install .` (Python 3.10+; build dependencies may need to be downloaded). No runtime Python dependencies. The package is not published to PyPI. See [SDK.md](SDK.md) for commands, API, and exit policy. The browser stays at v0.6; the existing CLI scripts remain compatible. Snapshot comparison and archive creation remain browser-only.

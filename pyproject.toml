@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lifeboat-recovery"
+version = "0.8.0"
+description = "Local-first project recovery verification and repository audit"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/yind473-wq/Lifeboat"
+
+[project.scripts]
+lifeboat = "lifeboat_recovery.cli:main"
+
+[tool.setuptools]
+packages = ["lifeboat_recovery"]
+package-dir = {lifeboat_recovery = "tools"}
