@@ -4,18 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lifeboat-recovery"
-version = "0.8.0"
+version = "0.9.0"
 description = "Local-first project recovery verification and repository audit"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
 dependencies = []
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.12,<2"]
+
 [project.urls]
 Repository = "https://github.com/yind473-wq/Lifeboat"
 
 [project.scripts]
 lifeboat = "lifeboat_recovery.cli:main"
+lifeboat-mcp = "lifeboat_recovery.mcp_server:main"
 
 [tool.setuptools]
 packages = ["lifeboat_recovery"]

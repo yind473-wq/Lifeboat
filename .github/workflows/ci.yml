@@ -5,7 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +27,11 @@ jobs:
           "$V/lifeboat" handoff /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json
           "$V/lifeboat" verify /tmp/lifeboat-fixture/project.lifeboat
           "$V/lifeboat" audit --repo .
+      - name: Test optional MCP integration
+        run: |
+          V="$RUNNER_TEMP/lifeboat-venv/bin"
+          "$V/python" -m pip install '.[mcp]'
+          "$V/python" tests/mcp_smoke.py /tmp/lifeboat-fixture
   docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 8

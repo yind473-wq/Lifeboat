@@ -1,3 +1,9 @@
+# v0.9.0 preview
+
+- Add optional local stdio MCP adapter with two read-only verification tools and explicit workspace scope.
+- Add path validation and report redaction tests plus real MCP client/server smoke test.
+- Fix installed CLI CI using an isolated virtual environment.
+
 # v0.8.0 preview
 
 - Add installable Python package, unified CLI and SDK for bundle verification, handoff verification, committed Git audit and explicit offline execution.
