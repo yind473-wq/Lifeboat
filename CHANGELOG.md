@@ -1,8 +1,14 @@
+# v0.5.0 preview
+
+- Export a portable handoff ZIP with an exact archive SHA-256 binding, structured user notes and AI-readable Markdown.
+- Add independent Python handoff binding verifier, strict schema checks and cross-engine regression tests.
+- Keep human assertions separate from machine verification; no project execution or conversation scraping in the browser.
+
 # v0.4.0 preview
 
 - Independent Python bundle verifier: checks content hashes, path safety and manifest consistency.
 - Explicit offline Docker verification profiles with resource limits and separate execution status.
-- Unit tests and a real Docker smoke-test workflow; container execution still pending verification.
+- Unit tests and a real Docker smoke-test workflow; the v0.4 CI smoke test passed on trusted synthetic fixtures.
 
 # Changelog
 

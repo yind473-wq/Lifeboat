@@ -13,6 +13,8 @@ jobs:
           node-version: '22'
       - run: node tests/core.test.cjs
       - run: node tests/recovery.test.cjs
+      - run: node tests/handoff.test.cjs /tmp/lifeboat-fixture
+      - run: python tools/handoff.py /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json
       - run: python -m unittest discover -s tests -p 'test_*.py'
   docker-smoke:
     runs-on: ubuntu-latest

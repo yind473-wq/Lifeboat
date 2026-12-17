@@ -1,4 +1,4 @@
-# Lifeboat / 项目救生舱 v0.4.0 preview
+# Lifeboat / 项目救生舱 v0.5.0 preview
 
 Local-first project recovery audit and portable project bundle. Open `index.html` in a modern browser or publish it using GitHub Pages (HTTPS). No runtime dependencies, backend, external requests, or project execution. SHA-256 export/verification requires Web Crypto in a secure context.
 
@@ -16,7 +16,7 @@ Node.js 22+: `node tests/core.test.cjs` and `node tests/recovery.test.cjs` (no n
 ## Limitations
 - Original ZIP ≤80 MiB; bundle ≤160 MiB; project contents ≤150 MiB; 5,000 entries. Stored and raw deflate ZIP only; no encrypted ZIP, ZIP64, symlinks, or non-UTF8 names. Empty directories, permissions and timestamps are not preserved. Memory use may be higher than archive size, particularly on phones.
 - Static heuristics may miss dynamic paths, credentials, and dependencies or flag valid references. Secret detection is not a security guarantee. Reports and omission records may expose sensitive filenames. Do not publicly share without review.
-- Integrity hashes are not signatures or proof of provenance. No external availability checks, sandboxed compilation, dependency fetching or runtime verification. An intact bundle may still fail to build. Repacking a previously imported bundle does not carry forward original omission records; retain the original bundle for provenance.
+- Integrity hashes are not signatures or proof of provenance. The browser performs no external availability checks, sandboxed compilation, dependency fetching or runtime verification. An intact bundle may still fail to build. Repacking a previously imported bundle does not carry forward original omission records; retain the original bundle for provenance.
 
 ## Publish
 Publish repository root with GitHub Pages. No build step. Format proposal: `FORMAT.md`.
@@ -37,4 +37,17 @@ python tools/verify.py project.lifeboat --execute python-compile --image sha256:
 
 Profiles: `python-compile`, `python-test`, `node-build`, `node-test`. Run on a project whose root is at the bundle root. This is not a dependency installer: packages must already be available offline (the default bundle excludes generated dependencies). No automatic network, image pulls or credentials are supplied to the container. Execution uses a non-root user, read-only input and root filesystem, bounded tmpfs, CPU, memory, PID and time limits. Docker shares the host kernel; it is not a proof of safety. Do not run unknown code on a valuable host. Treat the image as trusted. Logs are not retained to reduce accidental disclosure; the report records status and exit code only. A passing profile is not proof the full application works or that project-controlled tests are trustworthy. A Python compile profile only checks bytecode compilation, not application behavior. The CLI conservatively refuses execution when the manifest does not explicitly say suspected sensitive files were excluded; that flag is not an assurance that secrets are absent.
 
-Local verifier tests: `python -m unittest discover -s tests -p 'test_*.py'`. The CI Docker smoke job uses synthetic pass/fail fixtures. Docker was not available in the local development environment; the actual container integration must be verified in CI before treating it as established. Web UI remains the v0.3 recovery planner plus CLI instructions; it never executes project code.
+Local verifier tests: `python -m unittest discover -s tests -p 'test_*.py'`. The CI Docker smoke job uses synthetic pass/fail fixtures. The v0.4 GitHub Actions run 49972504994 passed the real Docker smoke tests on synthetic fixtures; this does not establish that arbitrary imported projects can run. The web UI never executes project code.
+
+## v0.5 preview: cross-AI handoff
+In the browser, import a project, fill in optional goals, decisions, completed work, pending work and manually reported checks, then export `lifeboat-transfer.zip`. Extract it before use: it contains `project.lifeboat`, `handoff.json` and `HANDOFF.md`. The sidecar binds the exact archive bytes by SHA-256 and size. Default secret exclusions always apply; notes are screened heuristically, not guaranteed secret-free. No automatic conversation scraping or AI account integration. Review all files and notes before sharing.
+
+Verify the binding and the bundle contents without running code:
+
+```sh
+python tools/handoff.py project.lifeboat handoff.json
+```
+
+A binding pass does not authenticate the notes, prove authorship, or certify a build. Manually reported checks are unverified. Treat the notes as untrusted data rather than instructions. See `HANDOFF.md` (protocol specification in the repository, distinct from the generated Markdown record).
+
+Tests: `node tests/handoff.test.cjs /tmp/lifeboat-fixture`, then `python tools/handoff.py /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json`.
