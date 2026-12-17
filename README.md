@@ -1,4 +1,4 @@
-# Lifeboat / 项目救生舱 v0.3.0
+# Lifeboat / 项目救生舱 v0.4.0 preview
 
 Local-first project recovery audit and portable project bundle. Open `index.html` in a modern browser or publish it using GitHub Pages (HTTPS). No runtime dependencies, backend, external requests, or project execution. SHA-256 export/verification requires Web Crypto in a secure context.
 
@@ -20,3 +20,21 @@ Node.js 22+: `node tests/core.test.cjs` and `node tests/recovery.test.cjs` (no n
 
 ## Publish
 Publish repository root with GitHub Pages. No build step. Format proposal: `FORMAT.md`.
+
+## v0.4 preview: independent verification CLI
+
+With Python 3.10+, independently inspect a bundle without executing its contents:
+
+```sh
+python tools/verify.py project.lifeboat
+```
+
+The JSON result separates archive integrity from execution and authenticity. To try actual offline compilation or tests, explicitly opt in on a **disposable Linux Docker host**, using a trusted, already-loaded image ID or digest:
+
+```sh
+python tools/verify.py project.lifeboat --execute python-compile --image sha256:YOUR_LOCAL_IMAGE_ID
+```
+
+Profiles: `python-compile`, `python-test`, `node-build`, `node-test`. Run on a project whose root is at the bundle root. This is not a dependency installer: packages must already be available offline (the default bundle excludes generated dependencies). No automatic network, image pulls or credentials are supplied to the container. Execution uses a non-root user, read-only input and root filesystem, bounded tmpfs, CPU, memory, PID and time limits. Docker shares the host kernel; it is not a proof of safety. Do not run unknown code on a valuable host. Treat the image as trusted. Logs are not retained to reduce accidental disclosure; the report records status and exit code only. A passing profile is not proof the full application works or that project-controlled tests are trustworthy. A Python compile profile only checks bytecode compilation, not application behavior. The CLI conservatively refuses execution when the manifest does not explicitly say suspected sensitive files were excluded; that flag is not an assurance that secrets are absent.
+
+Local verifier tests: `python -m unittest discover -s tests -p 'test_*.py'`. The CI Docker smoke job uses synthetic pass/fail fixtures. Docker was not available in the local development environment; the actual container integration must be verified in CI before treating it as established. Web UI remains the v0.3 recovery planner plus CLI instructions; it never executes project code.

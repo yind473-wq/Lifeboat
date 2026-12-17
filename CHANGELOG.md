@@ -1,3 +1,9 @@
+# v0.4.0 preview
+
+- Independent Python bundle verifier: checks content hashes, path safety and manifest consistency.
+- Explicit offline Docker verification profiles with resource limits and separate execution status.
+- Unit tests and a real Docker smoke-test workflow; container execution still pending verification.
+
 # Changelog
 
 ## 0.3.0
