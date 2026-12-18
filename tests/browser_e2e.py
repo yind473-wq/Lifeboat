@@ -70,6 +70,21 @@ def test(browser_type, origin, work, mobile):
     expect(page.locator("#status")).to_contain_text("等待导入")
     page.locator("#demo").click()
     expect(page.locator("#status")).to_contain_text("示例项目检查完成")
+    expect(page.locator("#issues")).to_contain_text("assets/missing.png")
+    expect(page.locator("#issues")).to_contain_text("demo.preview.chatgpt.site")
+    demo = work / "project.lifeboat"
+    download(page, "#bundle", demo, demo.name)
+    verify(demo)
+    page.locator("#zip").set_input_files(str(demo))
+    expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
+    # An intact archive cannot supply assets missing from the original.
+    expect(page.locator("#issues")).to_contain_text("assets/missing.png")
+    restored_demo = work / "restored-project.zip"
+    download(page, "#restore", restored_demo, restored_demo.name)
+    with zipfile.ZipFile(restored_demo) as z:
+        assert sorted(z.namelist()) == ["README.md", "index.html", "package.json", "src/main.ts"]
+        assert b"assets/missing.png" in z.read("index.html")
+
     old_zip, new_zip = work/"old.zip", work/"new.zip"
     old, new = work/"old.lifeboat", work/"new.lifeboat"
     fixture(old_zip)

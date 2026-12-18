@@ -1,8 +1,20 @@
 # Lifeboat / 项目救生舱 v1.0.0rc2
 
-Local-first project recovery audit and portable project bundle.
+Save the files behind an AI-generated preview while you still have access. Lifeboat flags missing assets and external dependencies, packages the files you have, and checks their hashes when you restore them. Everything runs locally in one HTML file.
 
-**Release candidate — not a stable release.** Start with [Quick start](QUICKSTART.md), [format specification](FORMAT.md) and [security model](SECURITY.md). Open `index.html` in a modern browser or publish it using GitHub Pages (HTTPS). No runtime dependencies, backend, external requests, or project execution. SHA-256 export/verification requires Web Crypto in a secure context.
+在 AI 项目预览失效前，先把源码保存到本地。用项目救生舱检查缺失资源、打包备份，再重新导入，核对文件是否完好。
+
+**[Get index.html / 获取单文件](https://github.com/yind473-wq/Lifeboat/blob/main/index.html)** · **[Quick start / 快速入门](QUICKSTART.md)** · [Security](SECURITY.md) · [Bundle format](FORMAT.md)
+
+### Try it without your own files / 用示例体验恢复流程
+
+1. On the GitHub file page, click **Download raw file** (↓). Open the saved `index.html` in a desktop browser. No install or account required.
+2. Click **试用示例** (Try demo). The sample references a missing image, `assets/missing.png`. Look for it in section **03**.
+3. In **06**, click **生成 .lifeboat 救生包**. Reopen the downloaded `project.lifeboat` with **选择文件 / ZIP** in **01**. All four files pass verification. The missing image warning remains because the image was never in the project.
+
+在 GitHub 文件页点右上角的下载按钮，双击打开保存的 `index.html`。点「试用示例」，查看第 03 节的缺图提示。到第 06 节生成救生包，再从第 01 节导入，核对 4 个文件。想取回源码，点「恢复为普通 ZIP」。
+
+**Release candidate.** Keep your original files. Export and verification require Web Crypto in a secure context. See the [quick start](QUICKSTART.md) for a local server option.
 
 ## Workflow
 1. Import ZIP, files, or folder. The scanner reports missing references, external domains, lockfiles and possible credentials.
