@@ -85,6 +85,19 @@ def test(browser_type, origin, work, mobile):
         assert sorted(z.namelist()) == ["README.md", "index.html", "package.json", "src/main.ts"]
         assert b"assets/missing.png" in z.read("index.html")
 
+    # Folder selection must keep the archive itself, even with no sibling files.
+    folder = work / "backups"
+    folder.mkdir()
+    (folder / "demo.zip").write_bytes(restored_demo.read_bytes())
+    page.locator("#folder").set_input_files(str(folder))
+    expect(page.locator("#project")).to_contain_text("backups ·")
+    expect(page.locator("#issues")).to_contain_text("未检查嵌套归档")
+    backup = work / "folder.lifeboat"
+    download(page, "#bundle", backup, "project.lifeboat")
+    verify(backup)
+    with zipfile.ZipFile(backup) as z:
+        assert z.read("project/backups/demo.zip") == restored_demo.read_bytes()
+
     old_zip, new_zip = work/"old.zip", work/"new.zip"
     old, new = work/"old.lifeboat", work/"new.lifeboat"
     fixture(old_zip)

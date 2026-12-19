@@ -36,6 +36,14 @@ python -m http.server 8765 --bind 127.0.0.1
 5. Reimport the saved bundle to verify its retained files.
 6. On a computer, independently verify with the CLI (see [SDK.md](SDK.md)).
 
+### Choose a file or folder / 选择文件或文件夹
+
+Select a single ZIP or `.lifeboat` via **选择文件 / ZIP** to open it. Use **选择文件夹** to preserve a folder's layout, even if its only file is an archive. Lifeboat treats nested archives as whole files. Check them before sharing because the sensitive-file filter cannot inspect their contents.
+
+要解压 ZIP 或校验救生包，请用「选择文件 / ZIP」单独打开它。用「选择文件夹」时，即使文件夹中只有一个归档，也会保留其原始路径和内容。嵌套归档内的敏感文件不会被自动排除，分享前请单独检查。
+
+### Compare versions / 比较版本
+
 To compare AI edits, save a bundle before and after the edit. Select both
 bundles in Time Machine. A missing path is not proof of deletion, and a
 changed hash is not proof of a functional regression.
