@@ -42,6 +42,16 @@ Select a single ZIP or `.lifeboat` via **选择文件 / ZIP** to open it. Use **
 
 要解压 ZIP 或校验救生包，请用「选择文件 / ZIP」单独打开它。用「选择文件夹」时，即使文件夹中只有一个归档，也会保留其原始路径和内容。嵌套归档内的敏感文件不会被自动排除，分享前请单独检查。
 
+### Review exclusions / 检查排除项
+
+In sections **05** and **06**, expand **查看排除的文件和原因** to review skipped paths before downloading. If no files remain, Lifeboat disables that archive's download. Check that you selected the source project and keep the original files.
+
+The private option in **06** includes potentially sensitive files and unscanned text in the unencrypted bundle or restored ZIP. Generated and dependency folders stay excluded. The transfer ZIP in **05** always uses the default exclusions. Bundle manifests can still reveal omitted filenames.
+
+在第 **05** 和 **06** 节展开「查看排除的文件和原因」，下载前先核对清单。如果没有可保留的文件，对应的导出按钮会停用。请确认选中了项目源码，并另存原始文件。
+
+第 **06** 节的私人备份选项会把疑似敏感文件和未扫描的文本放入未加密的救生包或普通 ZIP。生成目录和依赖目录仍会排除。第 **05** 节的迁移包始终使用默认排除规则。分享前请留意，救生包清单会记录被排除的文件名。
+
 ### Compare versions / 比较版本
 
 To compare AI edits, save a bundle before and after the edit. Select both

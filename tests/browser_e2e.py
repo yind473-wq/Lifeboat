@@ -50,6 +50,49 @@ def verify(path):
     assert r["integrity"]["status"] == "passed"
     assert r["execution"]["status"] == "not-run"
 
+def expect_counts(preview, kept, omitted):
+    expect(preview).to_contain_text(f"保留 {kept} 个文件")
+    expect(preview).to_contain_text(f"排除 {omitted} 个文件")
+
+def check_empty_backup(page, work):
+    source = work / "excluded.zip"
+    generated = "node_modules/<b>skip.js"  # Render markup-like names as text.
+    with zipfile.ZipFile(source, "w") as z:
+        z.writestr(".env", "TOKEN=synthetic-private-value")
+        z.writestr(generated, "ignored")
+    page.locator("#zip").set_input_files(str(source))
+    expect(page.locator("#project")).to_contain_text(source.name)
+    preview = page.locator("#packPreview")
+    details = page.locator("#packOmissions")
+    include = page.locator("#includeSecrets")
+    expect(details).to_be_visible()
+    details.locator("summary").click()
+    expect(details.locator("pre")).to_be_visible()
+    expect(details.locator("pre")).to_contain_text("疑似敏感文件")
+    expect(details.locator("pre")).to_contain_text("生成目录")
+    expect(details.locator("b")).to_have_count(0)
+    expect(details).not_to_contain_text("synthetic-private-value")
+    for private in (False, True, False):
+        include.set_checked(private)
+        expect_counts(preview, 1 if private else 0, 1 if private else 2)
+        expect_counts(page.locator("#transferPreview"), 0, 2)
+        expect(page.locator("#transfer")).to_be_disabled()
+        expect(details).to_contain_text(generated)
+        if private:
+            expect(details).not_to_contain_text(".env")
+            expect(page.locator("#bundle")).to_be_enabled()
+            expect(page.locator("#restore")).to_be_enabled()
+            page.once("dialog", lambda dialog: dialog.accept())
+            restored = work / "private.zip"
+            download(page, "#restore", restored, "restored-project.zip")
+            with zipfile.ZipFile(restored) as z:
+                assert z.namelist() == [".env"]
+                assert z.read(".env") == b"TOKEN=synthetic-private-value"
+        else:
+            expect(details).to_contain_text(".env")
+            expect(page.locator("#bundle")).to_be_disabled()
+            expect(page.locator("#restore")).to_be_disabled()
+
 def test(browser_type, origin, work, mobile):
     browser = browser_type.launch()
     settings = {"accept_downloads": True}
@@ -98,6 +141,8 @@ def test(browser_type, origin, work, mobile):
     with zipfile.ZipFile(backup) as z:
         assert z.read("project/backups/demo.zip") == restored_demo.read_bytes()
 
+    check_empty_backup(page, work)
+
     old_zip, new_zip = work/"old.zip", work/"new.zip"
     old, new = work/"old.lifeboat", work/"new.lifeboat"
     fixture(old_zip)
@@ -111,6 +156,11 @@ def test(browser_type, origin, work, mobile):
         assert "project/.env" not in z.namelist()
         assert "project/中文/说明.txt" in z.namelist()
         assert z.read("project/assets/icon.png") == bytes([0,255,127,3])
+    # A private backup opt-in must never change the shared handoff archive.
+    page.locator("#includeSecrets").check()
+    expect_counts(page.locator("#packPreview"), 5, 0)
+    expect(page.locator("#packOmissions")).to_be_hidden()
+    expect_counts(page.locator("#transferPreview"), 4, 1)
     page.locator("#ctx-goal").fill("Continue the synthetic fixture")
     transfer = work/"transfer.zip"
     download(page,"#transfer",transfer,"lifeboat-transfer.zip")
@@ -118,11 +168,17 @@ def test(browser_type, origin, work, mobile):
         assert set(z.namelist()) == {"project.lifeboat","handoff.json","HANDOFF.md"}
         (work/"project.lifeboat").write_bytes(z.read("project.lifeboat"))
         (work/"handoff.json").write_bytes(z.read("handoff.json"))
+    with zipfile.ZipFile(work / "project.lifeboat") as z:
+        assert "project/.env" not in z.namelist()
+        assert "project/index.html" in z.namelist()
     subprocess.run([sys.executable,str(ROOT/"tools/handoff.py"),
                     str(work/"project.lifeboat"),str(work/"handoff.json")],check=True)
 
     page.locator("#zip").set_input_files(str(old))
     expect(page.locator("#status")).to_contain_text("救生包验证与静态检查完成")
+    expect(page.locator("#includeSecrets")).not_to_be_checked()
+    expect_counts(page.locator("#packPreview"), 4, 0)
+    expect(page.locator("#packOmissions")).to_be_hidden()
     restored = work/"restored.zip"
     download(page,"#restore",restored,"restored-project.zip")
     with zipfile.ZipFile(restored) as z:
