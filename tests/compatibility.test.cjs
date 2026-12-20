@@ -15,6 +15,10 @@ for(const raw of ['{"schema":"a","schema":"b"}','{"nested":{"a":1,"\\u0061":2}}'
  ctx.raw=raw;assert.throws(()=>run('strictManifest(enc.encode(raw))'),/重复/);
 }
 ctx.raw='{"a":[{"x":1},{"x":2}],"s":"a: { test }"}';assert.equal(run('strictManifest(enc.encode(raw)).a.length'),2);
+// Legacy manifest-only archives remain inspectable even though new exports require a file.
+ctx.emptyManifest = JSON.stringify({schema:'lifeboat.bundle.v1', files:[], omitted:[]});
+const empty = await run('verifyBundle([entry("lifeboat.json", enc.encode(emptyManifest))])');
+assert.equal(empty.files.length, 0);
 const result=await run('(async()=>{let f=[entry("中文/文件.txt",enc.encode("hello"))];let p=await pack(f,scan(f,"legacy"),false);let rows=await readZip(new File([p.zip],"x.lifeboat"),true);let meta=rows.find(f=>f.path==="lifeboat.json");let m=JSON.parse(dec.decode(meta.bytes));delete m.name;rows[rows.indexOf(meta)]=entry("lifeboat.json",enc.encode(JSON.stringify(m)));return verifyBundle(rows)})()');
 assert.equal(result.manifest.name,'Recovered project');assert.equal(result.files[0].path,'中文/文件.txt');
 console.log('PASS portable paths, collisions, duplicate manifest keys, Unicode and legacy name');
