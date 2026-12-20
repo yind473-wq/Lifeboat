@@ -4,15 +4,18 @@ Save the files behind an AI-generated preview while you still have access. Lifeb
 
 在 AI 项目预览失效前，先把源码保存到本地。用项目救生舱检查缺失资源、打包备份，再重新导入，核对文件是否完好。
 
-**[Get index.html / 获取单文件](https://github.com/yind473-wq/Lifeboat/blob/main/index.html)** · **[Quick start / 快速入门](QUICKSTART.md)** · [Security](SECURITY.md) · [Bundle format](FORMAT.md)
+**[Download RC2 offline ZIP / 下载离线包](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/Lifeboat-v1.0.0rc2-offline.zip)** · [Single HTML / 单文件](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/index.html) · [Release notes / 发布说明](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0rc2) · [SHA-256](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/SHA256SUMS.txt)
 
 ### Try it without your own files / 用示例体验恢复流程
 
-1. On the GitHub file page, click **Download raw file** (↓). Open the saved `index.html` in a desktop browser. No install or account required.
-2. Click **试用示例** (Try demo). The sample references a missing image, `assets/missing.png`. Look for it in section **03**.
-3. In **06**, click **生成 .lifeboat 救生包**. Reopen the downloaded `project.lifeboat` with **选择文件 / ZIP** in **01**. All four files pass verification. The missing image warning remains because the image was never in the project.
+1. Extract the offline ZIP and open `Lifeboat-v1.0.0rc2/index.html` in a desktop browser. If you chose the single HTML download, open it directly. The interface is in Chinese.
+2. Click **试用示例** (Try demo). In **03**, look for the missing image `assets/missing.png`.
+3. In **06**, click **生成 .lifeboat 救生包**. Select the downloaded `project.lifeboat` with **选择文件 / ZIP** in **01**. All four files pass verification. The missing image warning remains because the image was never in the project.
+4. In **06**, click **恢复为普通 ZIP** to get `restored-project.zip`. Inspect its four files without running them.
 
-在 GitHub 文件页点右上角的下载按钮，双击打开保存的 `index.html`。点「试用示例」，查看第 03 节的缺图提示。到第 06 节生成救生包，再从第 01 节导入，核对 4 个文件。想取回源码，点「恢复为普通 ZIP」。
+解压离线包，用电脑浏览器打开文件夹里的 `index.html`。如果下载了单文件，直接打开即可。点「试用示例」，在第 03 节查看缺图提示。到第 06 节生成救生包，再从第 01 节导入刚下载的 `project.lifeboat`。核对 4 个文件后，点「恢复为普通 ZIP」取回源码。
+
+[Quick start / 快速入门](QUICKSTART.md) · [Security](SECURITY.md) · [Bundle format](FORMAT.md) · [Optional Python CLI](SDK.md)
 
 **Release candidate.** Keep your original files. Export and verification require Web Crypto in a secure context. See the [quick start](QUICKSTART.md) for a local server option.
 
@@ -25,7 +28,7 @@ Save the files behind an AI-generated preview while you still have access. Lifeb
 The new planner inspects retained files, identifies project roots and framework candidates (Node.js/React/Next.js/Vue/Svelte/Remotion, Python, Swift Package, iOS XcodeGen, Gradle and static HTML), and exports Markdown or `lifeboat.recovery-plan.v1` JSON. It lists evidence, environment requirements, suggested commands and warnings for each root. Conflicting or missing JS lockfiles suppress install/build commands. Commands are suggestions, not scripts to execute blindly. Review source and dependencies in a disposable environment with no credentials before running any commands. Never treat the plan as proof of reproducibility.
 
 ## Tests
-Node.js 22+: `node tests/core.test.cjs` and `node tests/recovery.test.cjs` (no npm dependencies). Optionally add a path to a real ZIP to exercise deflate import and bundle round-trip. The UI is a standalone HTML file. Chromium mobile viewport demo, JSON download and real ZIP import were exercised; iPhone/Safari and hosted HTTPS behavior have not been tested.
+Node.js 22+: `node tests/core.test.cjs` and `node tests/recovery.test.cjs` (no npm dependencies). Optionally add a path to a real ZIP to exercise deflate import and bundle round-trip. The UI is a standalone HTML file. The [browser tests](RELEASE.md#browser-tests) cover the standalone file and loopback server in Chromium and mobile-viewport WebKit. Real iPhone Safari and hosted HTTPS remain unverified.
 
 ## Limitations
 - Original ZIP ≤80 MiB; bundle ≤160 MiB; project contents ≤150 MiB; 5,000 entries. Stored and raw deflate ZIP only; no encrypted ZIP, ZIP64, symlinks, or non-UTF8 names. Empty directories, permissions and timestamps are not preserved. Memory use may be higher than archive size, particularly on phones.
@@ -90,8 +93,8 @@ Expose only bundle and handoff verification through a local stdio MCP server. In
 
 ## v1.0 RC1: compatibility and release readiness
 
-The browser and Python verifier now reject ambiguous paths (including case-conflicting directory prefixes), duplicate manifest keys and noncanonical archive paths more consistently. Older well-formed bundle v1 and handoff v1 remain the intended supported formats; unsafe archives may now be rejected. Added compatibility regression tests and user-facing quick start/security documentation. No formal release tag or PyPI publication yet. Stable release requires passing RC CI, independent review and real-device testing.
+The browser and Python verifier now reject ambiguous paths (including case-conflicting directory prefixes), duplicate manifest keys and noncanonical archive paths more consistently. Older well-formed bundle v1 and handoff v1 remain the intended supported formats; unsafe archives may now be rejected. Added compatibility regression tests and user-facing quick start/security documentation. Stable release requires passing RC CI, independent review and real-device testing.
 
 ## v1.0 RC2: real browser and release acceptance
 
-Adds Playwright end-to-end tests in Chromium and mobile-viewport WebKit, including file import/download, independent verification, handoff, comparison, tamper rejection and no external page requests. Improves download anchor lifecycle and keyboard focus. See [RELEASE.md](RELEASE.md) for acceptance requirements. CI also builds a candidate Python wheel for inspection. Mobile viewport WebKit is not real iPhone Safari. Candidate CI results must be checked before release.
+Adds Playwright end-to-end tests in Chromium and mobile-viewport WebKit, including file import/download, independent verification, handoff, comparison, tamper rejection and no external page requests. Improves download anchor lifecycle and keyboard focus. See [RELEASE.md](RELEASE.md) for acceptance requirements. The [RC2 prerelease](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0rc2) includes the offline app, standalone HTML, Python wheel and checksums. Real iPhone Safari testing is still pending.

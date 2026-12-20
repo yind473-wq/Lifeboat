@@ -1,6 +1,6 @@
 # Release acceptance
 
-The current development version is 1.0.0rc2, not a stable release.
+[1.0.0rc2](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0rc2) is available as a GitHub prerelease. Stable release checks remain open.
 
 Before tagging a stable release:
 
@@ -40,7 +40,13 @@ Chromium and WebKit browser binaries and OS dependencies:
     python tests/browser_e2e.py --engine chromium
     python tests/browser_e2e.py --engine webkit
 
-The test serves only the Lifeboat HTML on a temporary loopback HTTP server.
+Each engine first opens a standalone copy of `index.html` in an empty folder via
+`file://`. The test blocks and records HTTP and HTTPS requests from the start.
+It saves, verifies, reimports and restores the built-in demo. Chromium also runs
+in offline mode. Playwright's WebKit offline emulation blocks local file reads,
+so WebKit uses request blocking alone.
+
+The full suite then serves the HTML on a temporary loopback HTTP server.
 It imports synthetic ZIPs, independently verifies actual downloads using the
 Python tools, checks default secret exclusion, compares versions and rejects
 tampered files. External page requests are blocked and counted. The browser

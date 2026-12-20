@@ -1,10 +1,26 @@
 # Quick start / 快速入门
 
+## Open Lifeboat / 打开救生舱
+
+Extract the [RC2 offline ZIP](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/Lifeboat-v1.0.0rc2-offline.zip) and open `Lifeboat-v1.0.0rc2/index.html` in a desktop browser. Alternatively, [download just index.html](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/index.html) and open it directly. No installation or account is required.
+
+如果已解压离线包，直接用电脑浏览器打开 `Lifeboat-v1.0.0rc2` 文件夹中的 `index.html`，无需再次下载。也可以只下载上面的单文件。打开应用后，「选择文件 / ZIP」用于导入自己的项目或救生包。请把应用和要恢复的项目放在不同的文件夹里。
+
+**Optional download check / 可选的下载校验**
+
+Run the command for your system in the download folder, substituting the ZIP filename if needed. Compare the result with the matching filename in [SHA256SUMS.txt](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/SHA256SUMS.txt). This detects changed bytes. A checksum from the same release cannot establish authorship.
+
+在下载目录中计算文件的 SHA-256，与校验清单中同名文件的值核对。若下载的是离线包，请把下面的 `index.html` 换成 `Lifeboat-v1.0.0rc2-offline.zip`。文件哈希可检查内容是否一致，无法证明作者身份。
+
+| System / 系统 | Command / 命令 |
+| --- | --- |
+| Windows PowerShell | `Get-FileHash .\index.html -Algorithm SHA256` |
+| macOS | `shasum -a 256 index.html` |
+| Linux | `sha256sum index.html` |
+
 ## Try the sample / 试用内置示例
 
-Open [index.html on GitHub](https://github.com/yind473-wq/Lifeboat/blob/main/index.html), click **Download raw file** (↓), then open the saved HTML file in a modern desktop browser. The interface is in Chinese. You can complete this exercise offline.
-
-在电脑上打开上面的 GitHub 文件页，点右上角的下载按钮（↓），用浏览器打开下载的 `index.html`。示例只使用内置的模拟文件，全程可离线操作。
+The interface is in Chinese. You can complete this exercise offline with the built-in project. 示例使用内置的模拟项目，可以全程离线操作。
 
 | Step / 步骤 | Button / 按钮 | What to check / 检查结果 |
 | --- | --- | --- |
@@ -12,6 +28,10 @@ Open [index.html on GitHub](https://github.com/yind473-wq/Lifeboat/blob/main/ind
 | 06 · Save | 生成 .lifeboat 救生包 | Save `project.lifeboat`. 确认下载完成。 |
 | 01 · Verify | 选择文件 / ZIP | Select `project.lifeboat`. Section 06 confirms four matching hashes. 重新导入后，第 06 节显示 4 个归档文件 SHA-256 一致。 |
 | 06 · Restore | 恢复为普通 ZIP | Open `restored-project.zip` and find `index.html`, `package.json`, `README.md` and `src/main.ts`. 解压后可查看这 4 个文件。 |
+
+Keep the restored files separate. The restored `index.html` belongs to the example project. Reopen the app from your original download.
+
+恢复出的 `index.html` 属于示例项目。下次使用救生舱时，请打开最初下载的应用文件。
 
 The image warning remains after verification. The bundle preserves the files you supplied. It cannot recreate a missing image or fetch a remote video.
 
@@ -30,11 +50,11 @@ python -m http.server 8765 --bind 127.0.0.1
 ## Save before your AI account or preview becomes unavailable
 
 1. Download the project's original files and keep a separate backup.
-2. Open index.html in a supported modern browser (HTTPS is recommended).
+2. Open Lifeboat’s own `index.html` in a supported modern browser.
 3. Import a ZIP, inspect the findings, and export a .lifeboat bundle.
 4. Optionally fill in the handoff context and export the transfer ZIP.
 5. Reimport the saved bundle to verify its retained files.
-6. On a computer, independently verify with the CLI (see [SDK.md](SDK.md)).
+6. Optionally verify the bundle independently with Python 3.10+ and the [separate CLI wheel](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0rc2/lifeboat_recovery-1.0.0rc2-py3-none-any.whl). See [SDK.md](SDK.md) for the offline installation steps.
 
 ### Choose a file or folder / 选择文件或文件夹
 

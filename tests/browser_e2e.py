@@ -93,23 +93,7 @@ def check_empty_backup(page, work):
             expect(page.locator("#bundle")).to_be_disabled()
             expect(page.locator("#restore")).to_be_disabled()
 
-def test(browser_type, origin, work, mobile):
-    browser = browser_type.launch()
-    settings = {"accept_downloads": True}
-    if mobile:
-        settings.update(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
-    context = browser.new_context(**settings)
-    external, errors = [], []
-    def route(r):
-        if r.request.url.startswith(origin + "/"):
-            r.continue_()
-        else:
-            external.append(r.request.url)
-            r.abort()
-    context.route("**/*", route)
-    page = context.new_page()
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(origin + "/")
+def check_demo(page, work):
     expect(page.locator("#status")).to_contain_text("等待导入")
     page.locator("#demo").click()
     expect(page.locator("#status")).to_contain_text("示例项目检查完成")
@@ -127,6 +111,54 @@ def test(browser_type, origin, work, mobile):
     with zipfile.ZipFile(restored_demo) as z:
         assert sorted(z.namelist()) == ["README.md", "index.html", "package.json", "src/main.ts"]
         assert b"assets/missing.png" in z.read("index.html")
+    return restored_demo
+
+def check_offline_download(browser, html, work, settings):
+    # Keep the standalone HTML separate from the source checkout and fixtures.
+    work.mkdir()
+    app = work / "index.html"
+    app.write_bytes(html.read_bytes())
+    # WebKit's offline emulation also blocks local file reads. Reject and
+    # record HTTP(S) requests on both engines, plus emulate offline in Chromium.
+    offline = browser.browser_type.name == "chromium"
+    context = browser.new_context(offline=offline, service_workers="block", **settings)
+    network, errors = [], []
+
+    def block_request(route):
+        network.append(route.request.url)
+        route.abort()
+
+    context.route("http://**/*", block_request)
+    context.route("https://**/*", block_request)
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        page.goto(app.as_uri())
+        check_demo(page, work)
+        assert not network, network
+        assert not errors, errors
+    finally:
+        context.close()
+
+def test(browser_type, origin, work, mobile):
+    browser = browser_type.launch()
+    settings = {"accept_downloads": True}
+    if mobile:
+        settings.update(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    check_offline_download(browser, ROOT / "index.html", work / "离线 demo", settings)
+    context = browser.new_context(**settings)
+    external, errors = [], []
+    def route(r):
+        if r.request.url.startswith(origin + "/"):
+            r.continue_()
+        else:
+            external.append(r.request.url)
+            r.abort()
+    context.route("**/*", route)
+    page = context.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(origin + "/")
+    restored_demo = check_demo(page, work)
 
     # Folder selection must keep the archive itself, even with no sibling files.
     folder = work / "backups"
@@ -229,7 +261,7 @@ def main():
             server.shutdown()
             server.server_close()
             thread.join()
-    print("PASS real browser UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",args.engine)
+    print("PASS offline HTML demo, loopback UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",args.engine)
 
 if __name__=="__main__":
     main()
