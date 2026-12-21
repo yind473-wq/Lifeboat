@@ -57,9 +57,11 @@ Profiles: `python-compile`, `python-test`, `node-build`, `node-test`. Run on a p
 Local verifier tests: `python -m unittest discover -s tests -p 'test_*.py'`. The CI Docker smoke job uses synthetic pass/fail fixtures. The v0.4 GitHub Actions run 49972504994 passed the real Docker smoke tests on synthetic fixtures; this does not establish that arbitrary imported projects can run. The web UI never executes project code.
 
 ## v0.5 preview: cross-AI handoff
-In the browser, import a project, fill in optional goals, decisions, completed work, pending work and manually reported checks, then export `lifeboat-transfer.zip`. Extract it before use: it contains `project.lifeboat`, `handoff.json` and `HANDOFF.md`. The sidecar binds the exact archive bytes by SHA-256 and size. Default secret exclusions always apply; notes are screened heuristically, not guaranteed secret-free. No automatic conversation scraping or AI account integration. Review all files and notes before sharing.
+In the browser, import a project, fill in optional goals, decisions, completed work, pending work and manually reported checks, then export `lifeboat-transfer.zip`. It contains `project.lifeboat`, `handoff.json` and `HANDOFF.md`. The sidecar binds the exact archive bytes by SHA-256 and size. Default secret exclusions always apply; notes are screened heuristically, not guaranteed secret-free. No automatic conversation scraping or AI account integration. Review all files and notes before sharing.
 
-Verify the binding and the bundle contents without running code:
+**Restore a transfer.** With this checkout’s `index.html`, open the transfer ZIP directly (up to 80 MiB) using **选择文件 / ZIP**. Lifeboat verifies the binding and the inner files before offering **恢复为普通 ZIP**. Notes stay in the transfer archive. The [published RC2 app](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0rc2) still requires manual extraction. See the [quick start](QUICKSTART.md) for both paths.
+
+For independent verification, extract the transfer ZIP and check both files without running project code:
 
 ```sh
 python tools/handoff.py project.lifeboat handoff.json

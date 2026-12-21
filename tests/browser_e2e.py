@@ -113,6 +113,35 @@ def check_demo(page, work):
         assert b"assets/missing.png" in z.read("index.html")
     return restored_demo
 
+def check_transfer_import(page, transfer, original):
+    # The exported ZIP was renamed to transfer.zip. Detect it by its contents.
+    page.locator("#zip").set_input_files(str(transfer))
+    expect(page.locator("#status")).to_contain_text("迁移包校验完成")
+    expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
+    expect(page.locator("#ctx-goal")).to_have_value("")
+    restored = transfer.with_name("restored-transfer.zip")
+    download(page, "#restore", restored, "restored-project.zip")
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(restored) as result:
+        retained = [name for name in source.namelist() if name != ".env"]
+        assert sorted(result.namelist()) == sorted(retained)
+        for name in retained:
+            assert result.read(name) == source.read(name)
+
+    # Keep the inner bundle and ZIP checksums valid, but break the sidecar binding.
+    bad = transfer.with_name("mismatched-transfer.zip")
+    with zipfile.ZipFile(transfer) as source, zipfile.ZipFile(bad, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "handoff.json":
+                record = json.loads(data)
+                assert record["context"]["goal"] == "Continue the synthetic fixture"
+                record["bundle"]["sha256"] = "0" * 64
+                data = json.dumps(record).encode("utf-8")
+            target.writestr(name, data)
+    page.locator("#zip").set_input_files(str(bad))
+    expect(page.locator("#status")).to_contain_text("导入失败")
+    expect(page.locator("#result")).to_be_hidden()
+
 def check_offline_download(browser, html, work, settings):
     # Keep the standalone HTML separate from the source checkout and fixtures.
     work.mkdir()
@@ -215,6 +244,8 @@ def test(browser_type, origin, work, mobile):
     download(page,"#restore",restored,"restored-project.zip")
     with zipfile.ZipFile(restored) as z:
         assert z.read("assets/icon.png") == bytes([0,255,127,3])
+
+    check_transfer_import(page, transfer, old_zip)
 
     page.locator("#zip").set_input_files(str(new_zip))
     expect(page.locator("#status")).to_contain_text("静态检查完成")

@@ -72,6 +72,15 @@ The private option in **06** includes potentially sensitive files and unscanned 
 
 第 **06** 节的私人备份选项会把疑似敏感文件和未扫描的文本放入未加密的救生包或普通 ZIP。生成目录和依赖目录仍会排除。第 **05** 节的迁移包始终使用默认排除规则。分享前请留意，救生包清单会记录被排除的文件名。
 
+### Restore a transfer ZIP / 从迁移包恢复项目
+
+- **Published RC2 or an outer ZIP over 80 MiB** — Extract `lifeboat-transfer.zip`. To check that the notes refer to this exact bundle, run `lifeboat handoff project.lifeboat handoff.json` with the [CLI](SDK.md) in the extracted folder. Open `project.lifeboat` in section **01**. Opening the bundle alone skips the handoff check.
+- **Source checkout** — Select a transfer ZIP up to 80 MiB on its own in **01**. Wait for **迁移包校验完成**, then use **恢复为普通 ZIP** in **06**. This checks both the handoff binding and the files in the inner bundle. Keep the original ZIP to review the notes separately.
+
+**已发布的 RC2 版，或外层 ZIP 超过 80 MiB 时**，请先解压迁移包。要核对交接记录与救生包是否匹配，可在解压目录中用命令行工具运行上面的命令。然后在第 01 节选择 `project.lifeboat`。单独导入救生包只校验包内文件。
+
+**使用源码版时**，可在第 01 节单独选择不超过 80 MiB 的迁移 ZIP。看到「迁移包校验完成」后，到第 06 节点「恢复为普通 ZIP」。交接说明留在原迁移包里，不会自动填入编辑区。校验无法证明说明的作者身份或内容真实性。
+
 ### Compare versions / 比较版本
 
 To compare AI edits, save a bundle before and after the edit. Select both
@@ -82,7 +91,7 @@ changed hash is not proof of a functional regression.
 
 先将项目 ZIP 保存到「文件」App，再在浏览器中打开 Lifeboat，选择 ZIP。
 先点「试用示例」了解流程。生成救生包后，请确认浏览器下载已完成并能再次
-导入。跨 AI 迁移包需要先解压外层 ZIP，再把项目和交接说明交给新 AI。
+导入。分享迁移包前，请先解压并检查项目文件和交接说明。
 没有原始项目文件时，工具无法从已失效账号中找回数据。
 目前尚未完成 iPhone Safari 真机验证，大文件也可能超过手机内存限制。
 

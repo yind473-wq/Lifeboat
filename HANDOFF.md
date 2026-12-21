@@ -1,6 +1,16 @@
 # Lifeboat handoff protocol — draft v1
 
-An outer ZIP produced by the browser contains three files: `project.lifeboat` (bundle v1 as specified in FORMAT.md), `handoff.json` (UTF-8 JSON), and `HANDOFF.md` (human-readable, non-authoritative projection). Extract the outer ZIP before importing its inner bundle. The browser limits the inner bundle to 80 MiB for this export; independent verification supports up to 160 MiB.
+An outer ZIP produced by the browser contains three files: `project.lifeboat` (bundle v1 as specified in FORMAT.md), `handoff.json` (UTF-8 JSON), and `HANDOFF.md` (human-readable, non-authoritative projection). The browser limits the inner bundle to 80 MiB for this export. Independent verification supports up to 160 MiB.
+
+## Opening a transfer
+
+The source checkout supports direct import of an outer ZIP up to 80 MiB. Select the ZIP on its own. Its filename can change. The browser looks for the three exact names above at the ZIP root. If two or more match, it requires the complete set with no additional files, so it cannot silently drop unrelated payloads. Folder imports, multiple selections and ordinary ZIPs with just one matching name keep their original layout.
+
+The browser checks the sidecar schema and its 256 KiB limit, compares the size and SHA-256 of the exact inner bundle, then verifies every retained project file against the inner manifest. It opens only one transfer layer. Only project files enter the workspace. Notes and Markdown stay in the original ZIP and are never copied into the editor. A matching digest does not establish who wrote the notes or whether they were edited.
+
+For the published RC2 app or a larger outer ZIP, extract the ZIP first. Use the Python checker on the two extracted files before opening `project.lifeboat` to check the sidecar binding. Opening the bundle alone only verifies its contents.
+
+## Sidecar fields
 
 `handoff.json` has exactly these fields:
 
