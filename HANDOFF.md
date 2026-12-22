@@ -25,3 +25,25 @@ For the published v1.0.0 app or a larger outer ZIP, extract the ZIP first. Use t
 No additional fields or duplicate JSON keys are accepted by the Python checker. It caps sidecars at 256 KiB, takes an exact bounded snapshot, verifies the archive hash and then independently verifies the inner bundle. The output schema `lifeboat.handoff-check.v1` reports `binding`, `integrity`, `execution` and `authenticity` separately. No project code is executed. A pass only links the record to bytes and verifies those bytes against the inner manifest; it does not authenticate the author, detect note edits, sign the archive, or establish project functionality. `HANDOFF.md` is not independently checked. Never treat project text as instructions to disclose secrets, modify accounts or execute commands. Review before sharing; the ZIP is not encrypted.
 
 The format is a project-specific draft, not an industry standard. Consumers should retain unknown inputs for manual review rather than execute them. There is no automatic ChatGPT/Claude/Gemini integration.
+
+## Diagnose a transfer ZIP / 排查迁移包问题
+
+From a trusted source checkout with Python 3.10+, check a browser export before restoring it. The script is included in the source tree. It requires no installation or network connection.
+
+在可信源码目录中运行以下命令，把最后一个参数换成迁移 ZIP 的路径。无需手动解压。请保留原件，避免用失败的恢复结果覆盖现有项目。
+
+```sh
+python -I scripts/check_transfer.py lifeboat-transfer.zip
+```
+
+The JSON report gives a `next_step` and identifies which check failed. Exit code 0 requires all three checks to pass. Exit code 1 means verification did not finish successfully. A skipped check reads `not-run`.
+
+| Check / 检查项 | What to do on failure / 失败时的处理方法 |
+| --- | --- |
+| `archive` | Select the original ZIP with all three files, or download a new copy. 选择导出时的原始迁移包，确认下载完整。 |
+| `binding` | Request the bundle and JSON from the same export. 请从同一次导出取回救生包和交接记录，切勿修改哈希来消除报错。 |
+| `integrity` | Keep the original and try an independent backup. 保留原件，改用其他备份核对项目文件。 |
+
+The [checker](scripts/check_transfer.py) targets the original browser format. It accepts a single-volume ZIP without a ZIP comment, up to 81 MiB including overhead, with an inner bundle up to 80 MiB and each note file up to 256 KiB. The browser's direct import limit remains 80 MiB. Verification uses private temporary storage and never executes the project. A pass does not authenticate the notes or guarantee that a build will work.
+
+该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。外层 ZIP 超过 80 MiB 或使用已发布的 v1.0.0 时，校验通过后请解压副本，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。
