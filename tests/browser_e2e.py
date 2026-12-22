@@ -187,16 +187,31 @@ def test(browser_type, origin, work, mobile):
     page.locator("#zip").set_input_files(str(new_zip))
     expect(page.locator("#status")).to_contain_text("静态检查完成")
     download(page,"#bundle",new,"project.lifeboat")
-    page.locator("#compareOld").set_input_files(str(old))
-    page.locator("#compareNew").set_input_files(str(new))
+    # set_input_files bypasses the native picker. On iOS an extension filter
+    # can grey out valid .lifeboat files before the page sees them.
+    for selector, archive in (("#compareOld", old), ("#compareNew", new)):
+        picker = page.locator(selector)
+        assert not picker.get_attribute("accept"), selector
+        picker.set_input_files(str(archive))
+        expect(page.locator(selector + "Name")).to_have_text(archive.name)
     page.locator("#compareRun").click()
     expect(page.locator("#compareStatus")).to_contain_text("两个归档完整性已校验",timeout=30000)
+    expect(page.locator("#compareStatus")).to_contain_text("修改 1 个")
     comparison=work/"comparison.json"
     download(page,"#compareExport",comparison,"lifeboat-comparison.json")
     r=json.loads(comparison.read_text(encoding="utf-8"))
     assert r["counts"]["modified"] == 1, r
     assert any(x["kind"]=="asset-absent" for x in r["risks"]), r
     assert r["execution"] == "not-run"
+
+    # A restored ZIP contains the project files, not the Lifeboat manifest.
+    # Replacing a valid selection must also invalidate the previous export.
+    page.locator("#compareNew").set_input_files(str(restored))
+    expect(page.locator("#compareExport")).to_be_disabled()
+    page.locator("#compareRun").click()
+    expect(page.locator("#compareStatus")).to_contain_text("project.lifeboat")
+    expect(page.locator("#compareExport")).to_be_disabled()
+    expect(page.locator("#compareResult")).to_be_hidden()
 
     bad=work/"bad.lifeboat"
     with zipfile.ZipFile(old) as source, zipfile.ZipFile(bad,"w") as target:

@@ -1,3 +1,10 @@
+# v1.0.0
+
+- Allow iPhone file pickers to select .lifeboat bundles for both sides of Time Machine. Keep manifest and SHA-256 verification on both inputs.
+- Explain how to select the right file when a restored ZIP or transfer ZIP is chosen.
+- Show unchanged, added, modified and absent file counts above the comparison report.
+- See [release status](RELEASE.md) for outstanding Safari testing, external acceptance and independent security review.
+
 # v1.0.0rc2
 
 - Add actual Chromium and WebKit browser UI integration tests and independent verification of browser downloads.

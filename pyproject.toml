@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lifeboat-recovery"
-version = "1.0.0rc2"
+version = "1.0.0"
 description = "Local-first project recovery verification and repository audit"
 readme = "README.md"
 requires-python = ">=3.10"

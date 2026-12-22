@@ -1,4 +1,11 @@
-# Lifeboat CLI and Python SDK (0.8 preview)
+# Lifeboat CLI and Python SDK (1.0.0)
+
+Download `lifeboat_recovery-1.0.0-py3-none-any.whl` and `SHA256SUMS.txt`
+from the [v1.0.0 release](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0).
+After checking the wheel's SHA-256, install it in a Python 3.10+ virtual environment:
+
+    python -m pip install --no-index --no-deps ./lifeboat_recovery-1.0.0-py3-none-any.whl
+    lifeboat --version
 
 From a reviewed checkout with Python 3.10 or newer:
 

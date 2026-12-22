@@ -1,8 +1,14 @@
 # Release acceptance
 
-The current development version is 1.0.0rc2, not a stable release.
+## v1.0.0 verification scope
 
-Before tagging a stable release:
+This GitHub release proceeds with open acceptance items. An iPhone user tested the built-in sample in Edge and successfully compared the same four-file bundle in a preview with the updated file picker. That comparison does not cover real iPhone Safari, every iOS browser or large projects.
+
+Real-device Safari testing, external user acceptance and independent security review remain outstanding. GitHub Pages is not configured for this repository. Keep originals and validate restored copies before relying on them.
+
+## Acceptance checklist
+
+Retain the following checks for release reviews, including follow-up on the open items above:
 
 - Confirm core CI (Node archive/recovery/comparison/compatibility, Python
   regression suite, installed CLI, real MCP session, Docker synthetic smoke).
@@ -19,9 +25,9 @@ Before tagging a stable release:
   a GitHub prerelease only after the candidate tests pass. Publish to PyPI
   only under an authorized account after checking package-name availability.
 
-## Candidate artifacts
+## Release artifacts
 
-The source ZIP for the exact candidate commit is downloadable from GitHub.
+The tagged source and offline package are available from [GitHub Releases](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0).
 For a Python wheel, use a trusted checkout and virtual environment:
 
     python -m pip wheel --no-deps . -w dist

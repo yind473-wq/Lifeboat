@@ -58,6 +58,10 @@ To compare AI edits, save a bundle before and after the edit. Select both
 bundles in Time Machine. A missing path is not proof of deletion, and a
 changed hash is not proof of a functional regression.
 
+In section **08**, select the .lifeboat files created in **06**. Extract a transfer ZIP first and choose the project.lifeboat inside. The restored source ZIP has no bundle manifest.
+
+在第 **08** 节，旧版和新版都要选择第 **06** 节生成的 `project.lifeboat`。跨 AI 迁移包需要先解压。普通源码包 `restored-project.zip` 缺少救生包清单，无法参与比较。用同一个示例救生包试两次，应看到 4 个文件未改变。
+
 ## 手机用户
 
 先将项目 ZIP 保存到「文件」App，再在浏览器中打开 Lifeboat，选择 ZIP。
