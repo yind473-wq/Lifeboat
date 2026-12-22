@@ -13,7 +13,7 @@ jobs:
             python: '3.10'
           - os: ubuntu-latest
             python: '3.14'
-          - os: macos-latest
+          - os: macos-15
             python: '3.12'
           - os: windows-latest
             python: '3.12'
@@ -63,6 +63,7 @@ jobs:
           pyright
           coverage run -m unittest discover -s tests
           coverage report
+          python benchmarks/recovery.py --rounds 42
           python -m pip wheel --no-deps . -w "$RUNNER_TEMP/dist"
           python -m pip install --no-deps "$RUNNER_TEMP"/dist/*.whl
           python tests/mcp_smoke.py "$RUNNER_TEMP/fixture"

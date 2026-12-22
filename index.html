@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Zqh7fhIZB9ej5+EiwijjIRG0r/hn2zlce25Kh4TLE4c='; style-src 'sha256-fCMJwxdDWCKYnKHV0xKmCngdzeQjjJJmqhkB7+qmbfI='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Zqh7fhIZB9ej5+EiwijjIRG0r/hn2zlce25Kh4TLE4c='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -864,15 +864,20 @@ footer a {
 @media (max-width: 520px) {
   .intro {
     width: 100%;
-    padding: 20px 19px 66px;
+    /* The scene is 70% wide with a 600:250 viewBox. Keep it below the text. */
+    padding: 20px 19px 29.2%;
   }
   .scene {
-    width: 69%;
-    right: -3%;
+    width: 70%;
+    right: 0;
     bottom: -3%;
   }
   .intro p {
-    max-width: 78%;
+    max-width: 100%;
+    text-wrap: pretty;
+  }
+  #rescue:not(.active-work) .steps {
+    gap: 8px;
   }
   .private {
     display: none;
@@ -910,14 +915,13 @@ footer a {
     font-size: 22px;
   }
   .intro {
-    padding: 18px 16px 58px;
+    padding: 18px 16px 28.4%;
   }
   .intro p {
-    max-width: 94%;
     font-size: 13px;
   }
   .scene {
-    width: 64%;
+    width: 68%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -989,31 +993,6 @@ footer a {
   #backup.active-work #status {
     grid-row: 2;
     margin-top: 0;
-  }
-}
-@media (max-width: 520px) {
-  .intro {
-    padding-bottom: 78px;
-  }
-  .intro p {
-    max-width: 100%;
-    text-wrap: pretty;
-  }
-  .scene {
-    width: 70%;
-    right: 0;
-    bottom: -3%;
-  }
-  #rescue:not(.active-work) .steps {
-    gap: 8px;
-  }
-}
-@media (max-width: 365px) {
-  .intro {
-    padding-bottom: 64px;
-  }
-  .scene {
-    width: 68%;
   }
 }
 </style>

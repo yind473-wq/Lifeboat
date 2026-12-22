@@ -23,3 +23,16 @@ jobs:
       - name: Run real browser interaction and download tests
         run: |
           "$RUNNER_TEMP/lifeboat-browser/bin/python" tests/browser_e2e.py --engine ${{ matrix.engine }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        if: matrix.engine == 'chromium'
+        with:
+          node-version: '24'
+      - name: Exercise a lazy Vite route and check keyboard navigation and contrast
+        if: matrix.engine == 'chromium'
+        run: |
+          npm ci --prefix tests/browser-tools --ignore-scripts --no-audit --no-fund
+          BIN="$PWD/tests/browser-tools/node_modules"
+          PYTHON="$RUNNER_TEMP/lifeboat-browser/bin/python"
+          "$PYTHON" tests/vite_e2e.py --vite "$BIN/.bin/vite"
+          "$PYTHON" tests/accessibility.py --axe "$BIN/axe-core/axe.min.js"
+          "$PYTHON" tests/contrast.py

@@ -1,0 +1,9 @@
+{
+  "name": "lifeboat-browser-test-tools",
+  "private": true,
+  "description": "Development-only tools for the offline page and a local Vite fixture",
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "vite": "8.4.5"
+  }
+}
