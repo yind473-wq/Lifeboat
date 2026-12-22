@@ -75,6 +75,15 @@ jobs:
           lifeboat verify "$RUNNER_TEMP/fixture/project.lifeboat"
           lifeboat handoff "$RUNNER_TEMP/fixture/project.lifeboat" "$RUNNER_TEMP/fixture/handoff.json"
           lifeboat audit --repo .
+      - name: Rebuild Lifeboat from two individually incomplete source ZIPs
+        run: |
+          python -I tests/self_recovery.py --wheel "$RUNNER_TEMP"/dist/*.whl > "$RUNNER_TEMP/self-recovery.json"
+          cat "$RUNNER_TEMP/self-recovery.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: lifeboat-rebuild-evidence
+          path: ${{ runner.temp }}/self-recovery.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: lifeboat-development-wheel
