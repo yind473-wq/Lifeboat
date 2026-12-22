@@ -33,6 +33,12 @@ const cli = (...args) =>
   );
 const plain = (object) => JSON.parse(JSON.stringify(object));
 async function test(dir) {
+  const filtered = await run(
+    "(async()=>{const marker=enc.encode('api_key='+'m'.repeat(20));const raw=new Uint8Array(262180);raw.set(marker,262140);const files=[entry('normal.rs',enc.encode('main')),entry('fake.bin',new Uint8Array([80,75,3,4])),entry('opaque.data',raw),entry('private.lifeboat',enc.encode('hidden'))];const report=scan(files,'test'); const output=await makeTransfer(files,report,{});const part=(await readZip(output.zip)).find(f=>f.path==='project.lifeboat');return (await verifyBundle(await readZip(new Blob([part.bytes]),true))).manifest;})()",
+  );
+  assert.deepEqual(plain(filtered.files.map((f) => f.path)), ["normal.rs"]);
+  assert.equal(filtered.omitted.filter((f) => f.reason === "nested-archive").length, 2);
+  assert.equal(filtered.omitted.length, 3);
   const example = await run("recoveryExample()");
   assert.equal(
     example.target.summary.inventory_id,

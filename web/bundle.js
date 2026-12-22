@@ -1,36 +1,59 @@
-const secretPattern =
-  /-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})|(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)["']?\s{0,16}[:=]\s{0,16}["']?[A-Za-z0-9_+/=.-]{12}/i;
-const reservePath = /(^|\/)lifeboat-reserve-[0-9]+\//i;
-const secretName =
-  /(^|\/)(\.env(?:\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|credentials(?:\.[^/]+)?|secrets(?:\.[^/]+)?|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision))$/i;
-function planPack(files, r, include) {
-  let sensitive = new Set(r.issues.filter((i) => i.severity === "high").map((i) => i.file)),
-    keep = [],
+// Same reviewed rules and chunk overlap as the Python snapshot reader.
+const secretPattern = new RegExp(RETENTION.content.join("|"), "i");
+const reservePath = new RegExp(RETENTION.reserve, "i");
+const secretName = new RegExp(RETENTION.path, "i");
+const scanMemo = new WeakMap();
+function suspectedContent(file) {
+  if (scanMemo.has(file)) return scanMemo.get(file);
+  let found = false;
+  if (file.text != null) found = secretPattern.test(file.text);
+  else if (file.bytes && !file.note) {
+    // A file without a known text extension may still contain credentials.
+    // Decode one bounded window at a time. Never add snippets to a report.
+    const chunk = 256 * 1024;
+    for (let i = 0; i < file.bytes.length && !found; i += chunk) {
+      const start = Math.max(0, i - RETENTION.overlap);
+      found = secretPattern.test(dec.decode(file.bytes.subarray(start, i + chunk)));
+    }
+  }
+  scanMemo.set(file, found);
+  return found;
+}
+function nestedArchive(f) {
+  if (/\.(?:zip|lifeboat|7z|gz|tar|tgz|rar|xz|bz2)$/i.test(f.path)) return true;
+  const b = f.bytes;
+  return b?.[0] === 80 && b[1] === 75 && b[2] === 3 && b[3] === 4;
+}
+function planPack(files, r, include, { sharing = false } = {}) {
+  const sensitive = new Set(r.issues.filter((i) => i.severity === "high").map((i) => i.file));
+  const keep = [],
     omit = [];
-  for (let f of files) {
-    let reason = excluded.test(f.path)
-      ? "generated-or-dependency"
-      : !include &&
-          (reservePath.test(f.path) ||
-            secretName.test(f.path) ||
-            sensitive.has(f.path) ||
-            (f.text !== null && secretPattern.test(f.text)) ||
-            f.note ||
-            (/(^|\/)\.env/i.test(f.path) && f.text === null))
-        ? "potentially-sensitive-or-unscanned-text"
-        : null;
+  for (const f of files) {
+    let reason = null;
+    if (excluded.test(f.path)) reason = "generated-or-dependency";
+    else if (sharing && nestedArchive(f)) reason = "nested-archive";
+    else if (
+      (!include || sharing) &&
+      (reservePath.test(f.path) ||
+        secretName.test(f.path) ||
+        sensitive.has(f.path) ||
+        f.note ||
+        suspectedContent(f))
+    )
+      reason = "potentially-sensitive-or-unscanned-text";
     if (reason) omit.push({ path: f.path, bytes: f.size, reason });
     else keep.push(f);
   }
   return { keep, omit };
 }
-function exportPlan(files, report, include) {
-  const plan = planPack(files, report, include);
+
+function exportPlan(files, report, include, options) {
+  const plan = planPack(files, report, include, options);
   if (!plan.keep.length) throw Error("没有可导出的文件，请检查排除项或重新导入项目。");
   return plan;
 }
-async function pack(files, r, include) {
-  let { keep, omit } = exportPlan(files, r, include);
+async function pack(files, r, include, options) {
+  let { keep, omit } = exportPlan(files, r, include, options);
   checkPaths(keep.map((f) => "project/" + f.path));
   let manifest = {
     schema: "lifeboat.bundle.v1",
@@ -135,7 +158,7 @@ function transferMarkdown(record) {
 }
 async function makeTransfer(files, report, context) {
   let notes = normalizeContext(context),
-    p = await pack(files, report, false);
+    p = await pack(files, report, false, { sharing: true });
   if (p.zip.size > MAXZIP) throw Error("迁移包内层超过 80 MiB；请单独保存救生包");
   let bytes = new Uint8Array(await p.zip.arrayBuffer());
   let record = {

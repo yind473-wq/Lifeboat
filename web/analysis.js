@@ -54,20 +54,20 @@ function scan(files, name) {
   }
   for (let f of files) {
     if (excluded.test(f.path)) continue;
-    if (/\.(zip|lifeboat)$/i.test(f.path))
+    if (nestedArchive(f))
       add(
         "warn",
         "未检查嵌套归档",
         f.path,
-        "归档按原文件处理，内部的敏感文件不会自动排除。分享前请单独检查。",
+        "本地备份可能保留原文件。迁移包自动排除识别出的嵌套压缩包。",
       );
     if (f.note) add("warn", "未扫描", f.path, f.note);
-    if (/(^|\/)\.env($|\.(?!example$|sample$|template$)[^/]+$)/i.test(f.path))
-      add("high", "敏感配置文件", f.path, "不要直接公开；检查是否含凭据");
+    if (secretName.test(f.path) || reservePath.test(f.path))
+      add("high", "敏感配置文件", f.path, "不要直接公开，检查是否含凭据");
+    if (suspectedContent(f))
+      once("high", "疑似凭据", f.path, "检测到可能的密钥或口令，内容未记录，请人工检查");
     if (f.text === null) continue;
     let t = f.text;
-    if (secretPattern.test(t))
-      once("high", "疑似凭据", f.path, "检测到可能的密钥或口令；内容未记录，请人工检查");
     if (/\.(html?|css|scss|[cm]?[jt]sx?|json|svg)$/i.test(f.path)) {
       let re = /https?:\/\/[^\s"'<>`\\)]+/gi;
       let m;

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rATVPqLWipDE5MeExTMAUsMbnKFZLrg8sAsEa9k5wuI='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oiqyVCp3KsP0FF4xY1f5w6ASEa7cebwAittLbv5BQCQ='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -1182,7 +1182,7 @@ footer a {
         </section>
         <section class="card">
           <h2>交接给其他人或 AI</h2>
-          <p>选填进度，和默认筛选的救生包一起保存。请勿填写凭据或私人信息。迁移包里的文字需要接收方自行核实。</p>
+          <p>迁移包会排除疑似敏感文件和识别出的嵌套压缩包。请先审查文件及排除清单。选填进度，勿填写凭据或私人信息。</p>
           <label class="field" for="ctx-goal">项目目标<textarea id="ctx-goal" maxlength="4000" rows="2" placeholder="例如，迁移到本地并恢复开发环境"></textarea></label>
           <details><summary>补充决策、进展和验证记录</summary>
             <div class="form-grid">
@@ -1648,39 +1648,63 @@ async function sha256(bytes) {
     .join("");
 }
 
-const secretPattern =
-  /-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})|(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)["']?\s{0,16}[:=]\s{0,16}["']?[A-Za-z0-9_+/=.-]{12}/i;
-const reservePath = /(^|\/)lifeboat-reserve-[0-9]+\//i;
-const secretName =
-  /(^|\/)(\.env(?:\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|credentials(?:\.[^/]+)?|secrets(?:\.[^/]+)?|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision))$/i;
-function planPack(files, r, include) {
-  let sensitive = new Set(r.issues.filter((i) => i.severity === "high").map((i) => i.file)),
-    keep = [],
+const RETENTION = {"schema": "lifeboat.retention-signals.v1", "path": "(?:^|/)(?:\\.env(?:\\.(?!(?:example|sample|template|dist)$)[^/]+)?|\\.npmrc|\\.netrc|\\.pypirc|\\.git-credentials|\\.dockercfg|\\.docker/config\\.json|id_(?:rsa|dsa|ed25519|ecdsa)|(?:credentials|secrets)(?:\\.[^/]+)?|[^/]+\\.(?:pem|key|p8|p12|pfx|jks|keystore|mobileprovision))$", "reserve": "(?:^|/)lifeboat-reserve-[0-9]+/", "content": ["-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----", "\\b(?:sk-[A-Z0-9_-]{20}|gh[pousr]_[A-Z0-9_]{20}|github_pat_[A-Z0-9_]{20}|AKIA[A-Z0-9]{16})", "(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)[\"']?[ \\t\\r\\n]{0,16}[:=][ \\t\\r\\n]{0,16}(?!(?:process\\.env\\b|os\\.(?:environ|getenv)\\b|[A-Z_$][A-Z0-9_$]{0,63}\\())[\"']?[A-Z0-9_+/=.-]{12}", "://[A-Z0-9._+-]{1,64}:[A-Z0-9_%!./+=-]{6,160}@", "authorization[\"']?[ \\t]{0,8}[:=][ \\t]{0,8}[\"']?bearer[ \\t]{1,8}[A-Z0-9_+/=.-]{12}"], "overlap": 512};
+// Same reviewed rules and chunk overlap as the Python snapshot reader.
+const secretPattern = new RegExp(RETENTION.content.join("|"), "i");
+const reservePath = new RegExp(RETENTION.reserve, "i");
+const secretName = new RegExp(RETENTION.path, "i");
+const scanMemo = new WeakMap();
+function suspectedContent(file) {
+  if (scanMemo.has(file)) return scanMemo.get(file);
+  let found = false;
+  if (file.text != null) found = secretPattern.test(file.text);
+  else if (file.bytes && !file.note) {
+    // A file without a known text extension may still contain credentials.
+    // Decode one bounded window at a time. Never add snippets to a report.
+    const chunk = 256 * 1024;
+    for (let i = 0; i < file.bytes.length && !found; i += chunk) {
+      const start = Math.max(0, i - RETENTION.overlap);
+      found = secretPattern.test(dec.decode(file.bytes.subarray(start, i + chunk)));
+    }
+  }
+  scanMemo.set(file, found);
+  return found;
+}
+function nestedArchive(f) {
+  if (/\.(?:zip|lifeboat|7z|gz|tar|tgz|rar|xz|bz2)$/i.test(f.path)) return true;
+  const b = f.bytes;
+  return b?.[0] === 80 && b[1] === 75 && b[2] === 3 && b[3] === 4;
+}
+function planPack(files, r, include, { sharing = false } = {}) {
+  const sensitive = new Set(r.issues.filter((i) => i.severity === "high").map((i) => i.file));
+  const keep = [],
     omit = [];
-  for (let f of files) {
-    let reason = excluded.test(f.path)
-      ? "generated-or-dependency"
-      : !include &&
-          (reservePath.test(f.path) ||
-            secretName.test(f.path) ||
-            sensitive.has(f.path) ||
-            (f.text !== null && secretPattern.test(f.text)) ||
-            f.note ||
-            (/(^|\/)\.env/i.test(f.path) && f.text === null))
-        ? "potentially-sensitive-or-unscanned-text"
-        : null;
+  for (const f of files) {
+    let reason = null;
+    if (excluded.test(f.path)) reason = "generated-or-dependency";
+    else if (sharing && nestedArchive(f)) reason = "nested-archive";
+    else if (
+      (!include || sharing) &&
+      (reservePath.test(f.path) ||
+        secretName.test(f.path) ||
+        sensitive.has(f.path) ||
+        f.note ||
+        suspectedContent(f))
+    )
+      reason = "potentially-sensitive-or-unscanned-text";
     if (reason) omit.push({ path: f.path, bytes: f.size, reason });
     else keep.push(f);
   }
   return { keep, omit };
 }
-function exportPlan(files, report, include) {
-  const plan = planPack(files, report, include);
+
+function exportPlan(files, report, include, options) {
+  const plan = planPack(files, report, include, options);
   if (!plan.keep.length) throw Error("没有可导出的文件，请检查排除项或重新导入项目。");
   return plan;
 }
-async function pack(files, r, include) {
-  let { keep, omit } = exportPlan(files, r, include);
+async function pack(files, r, include, options) {
+  let { keep, omit } = exportPlan(files, r, include, options);
   checkPaths(keep.map((f) => "project/" + f.path));
   let manifest = {
     schema: "lifeboat.bundle.v1",
@@ -1785,7 +1809,7 @@ function transferMarkdown(record) {
 }
 async function makeTransfer(files, report, context) {
   let notes = normalizeContext(context),
-    p = await pack(files, report, false);
+    p = await pack(files, report, false, { sharing: true });
   if (p.zip.size > MAXZIP) throw Error("迁移包内层超过 80 MiB；请单独保存救生包");
   let bytes = new Uint8Array(await p.zip.arrayBuffer());
   let record = {
@@ -1972,20 +1996,20 @@ function scan(files, name) {
   }
   for (let f of files) {
     if (excluded.test(f.path)) continue;
-    if (/\.(zip|lifeboat)$/i.test(f.path))
+    if (nestedArchive(f))
       add(
         "warn",
         "未检查嵌套归档",
         f.path,
-        "归档按原文件处理，内部的敏感文件不会自动排除。分享前请单独检查。",
+        "本地备份可能保留原文件。迁移包自动排除识别出的嵌套压缩包。",
       );
     if (f.note) add("warn", "未扫描", f.path, f.note);
-    if (/(^|\/)\.env($|\.(?!example$|sample$|template$)[^/]+$)/i.test(f.path))
-      add("high", "敏感配置文件", f.path, "不要直接公开；检查是否含凭据");
+    if (secretName.test(f.path) || reservePath.test(f.path))
+      add("high", "敏感配置文件", f.path, "不要直接公开，检查是否含凭据");
+    if (suspectedContent(f))
+      once("high", "疑似凭据", f.path, "检测到可能的密钥或口令，内容未记录，请人工检查");
     if (f.text === null) continue;
     let t = f.text;
-    if (secretPattern.test(t))
-      once("high", "疑似凭据", f.path, "检测到可能的密钥或口令；内容未记录，请人工检查");
     if (/\.(html?|css|scss|[cm]?[jt]sx?|json|svg)$/i.test(f.path)) {
       let re = /https?:\/\/[^\s"'<>`\\)]+/gi;
       let m;
@@ -2977,9 +3001,9 @@ async function buildReserve(target, archives, expected, preview, spec, progress)
 
 // Bind browser controls
 let openedManifest = null;
-function previewCounts(include) {
+function previewCounts(include, sharing = false) {
   // Keep only preview metadata in the change handler, never a previous project's bytes.
-  const { keep, omit } = planPack(sourceFiles, current, include);
+  const { keep, omit } = planPack(sourceFiles, current, include, { sharing });
   return { count: keep.length, omit };
 }
 function showPlan(prefix, { count, omit }) {
@@ -2996,15 +3020,22 @@ function showPlan(prefix, { count, omit }) {
   details.hidden = !omit.length;
   if (!omit.length) details.open = false;
   const generated = [],
+    nested = [],
     sensitive = [];
   for (const item of omit) {
-    const group = item.reason === "generated-or-dependency" ? generated : sensitive;
+    const group =
+      item.reason === "nested-archive"
+        ? nested
+        : item.reason === "generated-or-dependency"
+          ? generated
+          : sensitive;
     group.push(item.path);
   }
   // Render filenames as text, never as markup. Do not copy file contents.
   const groups = [];
   if (sensitive.length)
     groups.push("疑似敏感文件或未扫描的文本（" + sensitive.length + "）\n" + sensitive.join("\n"));
+  if (nested.length) groups.push("嵌套归档（" + nested.length + "）\n" + nested.join("\n"));
   if (generated.length)
     groups.push("生成目录或依赖目录（" + generated.length + "）\n" + generated.join("\n"));
   details.querySelector("pre").textContent = groups.join("\n\n");
@@ -3012,8 +3043,9 @@ function showPlan(prefix, { count, omit }) {
 function previewPack() {
   const defaults = previewCounts(false);
   $("transferOmissions").open = $("packOmissions").open = false;
-  showPlan("transfer", defaults);
-  $("transfer").disabled = !defaults.count;
+  const shared = previewCounts(false, true);
+  showPlan("transfer", shared);
+  $("transfer").disabled = !shared.count;
   function updateLocalPreview() {
     const plan = $("includeSecrets").checked ? previewCounts(true) : defaults;
     showPlan("pack", plan);

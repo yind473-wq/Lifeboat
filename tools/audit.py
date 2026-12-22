@@ -10,12 +10,14 @@ from pathlib import Path, PurePosixPath
 
 if __package__:
     from .git_source import git
+    from .retention import sensitive_name
 else:
     # Isolated script mode (-I) omits even the script's own directory.
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from git_source import git
+    from retention import sensitive_name
 
 MAX_ENTRIES = 50000
 MAX_MANIFEST = 512 * 1024
@@ -37,18 +39,6 @@ def unique(pairs):
             raise ValueError("duplicate JSON key")
         result[k] = v
     return result
-
-
-def sensitive_name(path):
-    n = PurePosixPath(path).name.lower()
-    if n in (".env.example", ".env.sample", ".env.template", ".env.dist"):
-        return False
-    return (
-        n == ".env"
-        or n.startswith(".env.")
-        or n in ("id_rsa", "id_ed25519", "credentials.json", ".npmrc", ".pypirc")
-        or n.endswith((".p12", ".pfx", ".key", ".pem"))
-    )
 
 
 def ancestors(path):

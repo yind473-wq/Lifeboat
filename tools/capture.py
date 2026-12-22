@@ -3,29 +3,19 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 from .archive import INVALID, MAX_CONTENT, MAX_FILES, Member, check_paths, checked_bundle, require
-from .audit import sensitive_name
 from .git_source import Batch, Entry, blobs, tree
 from .inventory import Inventory, Omission
 from .output import build_zip, new_file, write_inventory
 from .report import base, blocked
+from .retention import OVERLAP, SIGNALS, sensitive_name
 
-POLICY = "lifeboat.git-retention.v1"
+POLICY = "lifeboat.git-retention.v2"
 EXCLUDED_DIRS = {".git", ".venv", "node_modules", "__pycache__", ".gradle", ".build"}
-# Heuristics for accidental inclusion, never a guarantee that credentials are absent.
-SIGNALS = re.compile(
-    rb"-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----"
-    rb"|(?:gh[pousr]_|github_pat_)[a-z0-9_]{30}"
-    rb"|(?:sk-[a-z0-9_-]{24}|AKIA[A-Z0-9]{16})"
-    rb"""|(?:api[_-]?key|auth[_-]?token|access[_-]?token|password|secret)["']?"""
-    rb"""[ \t]{0,16}[:=][ \t]{0,16}["']?[a-z0-9_+/=.-]{12}""",
-    re.IGNORECASE,
-)
 
 
 def omit_reason(entry: Entry) -> str | None:
@@ -34,16 +24,9 @@ def omit_reason(entry: Entry) -> str | None:
     if entry.mode == "120000":
         return "symlink"
     parts = entry.path.lower().split("/")
-    if any(re.fullmatch(r"lifeboat-reserve-[0-9]+", part) for part in parts[:-1]):
-        return "sensitive-name"
     if EXCLUDED_DIRS.intersection(parts[:-1]):
         return "dependency-directory"
-    if (
-        sensitive_name(entry.path)
-        or parts[-1]
-        in {"id_ecdsa", "id_dsa", ".netrc", ".git-credentials", "secrets.json", ".dockercfg"}
-        or parts[-1].endswith((".jks", ".keystore", ".mobileprovision"))
-    ):
+    if sensitive_name(entry.path):
         return "sensitive-name"
     return None
 
@@ -57,7 +40,7 @@ def inspect_blob(batch: Batch, entry: Entry) -> Member | Omission:
             reason = "lfs-pointer"
         if reason is None and SIGNALS.search(tail + block):
             reason = "sensitive-content"
-        tail = block[-256:]
+        tail = block[-OVERLAP:]
     if reason:
         return Omission(entry.path, entry.size, reason)
     return Member(entry.path, entry.size, digest.hexdigest())

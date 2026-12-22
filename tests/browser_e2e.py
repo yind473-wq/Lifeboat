@@ -427,6 +427,8 @@ def test(browser_type, origin, work, mobile):
     page.locator("#folder").set_input_files(str(folder))
     expect(page.locator("#project")).to_contain_text("backups ·")
     expect(page.locator("#issues")).to_contain_text("未检查嵌套归档")
+    expect(page.locator("#transfer")).to_be_disabled()
+    expect(page.locator("#transferOmissions")).to_contain_text("嵌套归档")
     backup = work / "folder.lifeboat"
     download(page, "#bundle", backup, "project.lifeboat")
     verify(backup)

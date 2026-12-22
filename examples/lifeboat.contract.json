@@ -4,6 +4,10 @@
   "edges": [
     ["index.html", "scripts/build_web.py"],
     ["scripts/build_web.py", "web/page.html"],
+    ["scripts/build_web.py", "tools/retention.json"],
+    ["tools/audit.py", "tools/retention.py"],
+    ["tools/capture.py", "tools/retention.py"],
+    ["tools/retention.py", "tools/retention.json"],
     ["scripts/build_web.py", "web/style.css"],
     ["scripts/build_web.py", "web/art.svg"],
     ["scripts/build_web.py", "web/archive.js"],

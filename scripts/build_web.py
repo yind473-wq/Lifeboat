@@ -3,11 +3,12 @@
 import argparse
 import base64
 import hashlib
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
-CORE = ("archive", "bundle", "analysis", "compare", "rescue", "reserve")
+CORE = ("bundle", "analysis", "compare", "rescue", "reserve")
 UI = ("project", "workspace")
 
 
@@ -23,7 +24,17 @@ def javascript(modules):
 def build():
     page = (WEB / "page.html").read_text(encoding="utf-8")
     style = "\n" + (WEB / "style.css").read_text(encoding="utf-8")
-    script = "\n" + javascript(CORE) + "\n// Bind browser controls\n" + javascript(UI)
+    rules = json.loads((ROOT / "tools" / "retention.json").read_bytes())
+    script = (
+        "\n"
+        + javascript(("archive",))
+        + "\nconst RETENTION = "
+        + json.dumps(rules, ensure_ascii=True)
+        + ";\n"
+        + javascript(CORE)
+        + "\n// Bind browser controls\n"
+        + javascript(UI)
+    )
     if "</script" in script.lower() or "</style" in style.lower():
         raise ValueError("unsafe closing tag in inline sources")
     values = {

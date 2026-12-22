@@ -27,7 +27,7 @@ packages = ["lifeboat_recovery"]
 package-dir = {lifeboat_recovery = "tools"}
 
 [tool.setuptools.package-data]
-lifeboat_recovery = ["schemas/*.json"]
+lifeboat_recovery = ["schemas/*.json", "retention.json"]
 
 [tool.ruff]
 target-version = "py310"

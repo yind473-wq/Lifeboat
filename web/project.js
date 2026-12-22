@@ -1,7 +1,7 @@
 let openedManifest = null;
-function previewCounts(include) {
+function previewCounts(include, sharing = false) {
   // Keep only preview metadata in the change handler, never a previous project's bytes.
-  const { keep, omit } = planPack(sourceFiles, current, include);
+  const { keep, omit } = planPack(sourceFiles, current, include, { sharing });
   return { count: keep.length, omit };
 }
 function showPlan(prefix, { count, omit }) {
@@ -18,15 +18,22 @@ function showPlan(prefix, { count, omit }) {
   details.hidden = !omit.length;
   if (!omit.length) details.open = false;
   const generated = [],
+    nested = [],
     sensitive = [];
   for (const item of omit) {
-    const group = item.reason === "generated-or-dependency" ? generated : sensitive;
+    const group =
+      item.reason === "nested-archive"
+        ? nested
+        : item.reason === "generated-or-dependency"
+          ? generated
+          : sensitive;
     group.push(item.path);
   }
   // Render filenames as text, never as markup. Do not copy file contents.
   const groups = [];
   if (sensitive.length)
     groups.push("疑似敏感文件或未扫描的文本（" + sensitive.length + "）\n" + sensitive.join("\n"));
+  if (nested.length) groups.push("嵌套归档（" + nested.length + "）\n" + nested.join("\n"));
   if (generated.length)
     groups.push("生成目录或依赖目录（" + generated.length + "）\n" + generated.join("\n"));
   details.querySelector("pre").textContent = groups.join("\n\n");
@@ -34,8 +41,9 @@ function showPlan(prefix, { count, omit }) {
 function previewPack() {
   const defaults = previewCounts(false);
   $("transferOmissions").open = $("packOmissions").open = false;
-  showPlan("transfer", defaults);
-  $("transfer").disabled = !defaults.count;
+  const shared = previewCounts(false, true);
+  showPlan("transfer", shared);
+  $("transfer").disabled = !shared.count;
   function updateLocalPreview() {
     const plan = $("includeSecrets").checked ? previewCounts(true) : defaults;
     showPlan("pack", plan);
