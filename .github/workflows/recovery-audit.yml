@@ -29,6 +29,7 @@ jobs:
         id: rehearse
         with:
           contract: examples/lifeboat.contract.json
+          expect-contract: "58d4f3437c8d2d5c903368883d783e0226286e19650fe544952f9327df80faf5"
           fail-on-omissions: 'true'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()

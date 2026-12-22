@@ -70,6 +70,24 @@ class CaptureTests(unittest.TestCase):
         )
         return self.spec
 
+    def test_cli_can_pin_requirements_without_freezing_a_whole_commit(self):
+        self.commit({"main": b"1", "dep": b"v1"})
+        flags = ["drill", "--repo", self.repo]
+        spec = self.contract(["main"], [["main", "dep"]])
+        pin = self.cli(*flags, "--contract", spec)[1]["contract"]["contract_id"]
+        flags.extend(["--expect-contract", pin])
+        self.assertEqual(self.cli(*flags)[1]["code"], "contract-pin-mismatch")
+        self.commit({"dep": b"v2"})
+        flags.extend(["--contract", spec])
+        code, result = self.cli(*flags)
+        self.assertEqual((code, result["contract_pin_checked"]), (0, True))
+        self.contract(["main"], [])
+        code, result = self.cli(*flags)
+        self.assertEqual(
+            (code, result["stage"], result["code"]), (1, "trust", "contract-pin-mismatch")
+        )
+        self.assertNotIn("commit", result)
+
     def test_git_roundtrip_ignores_filters_untracked_index_and_uncommitted(self):
         files = {
             "a.txt": b"original\r\n",

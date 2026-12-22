@@ -36,18 +36,34 @@ def compare(expected: Inventory, actual: Inventory, details=False):
 
 
 def drill_repository(
-    repo=".", *, against=None, contract=None, fail_on_omissions=False, details=False
+    repo=".",
+    *,
+    against=None,
+    contract=None,
+    expect_contract=None,
+    fail_on_omissions=False,
+    details=False,
 ) -> dict:
     """Prove a byte-for-byte round trip of retained paths, independently of execution."""
     report = {
         **base("lifeboat.drill.v1"),
         "mode": "existing" if against is not None else "roundtrip",
         "project_zip_readback": "not-run",
+        "contract_pin_checked": False,
         "fail_on_omissions": bool(fail_on_omissions),
     }
     stage = "read-contract"
     try:
         requirements = Contract.read(contract) if contract is not None else None
+        if expect_contract is not None:
+            if requirements is None or requirements.pin != expect_contract:
+                return {
+                    **report,
+                    "status": "blocked",
+                    "stage": "trust",
+                    "code": "contract-pin-mismatch",
+                }
+            report["contract_pin_checked"] = True
         stage = "read-repository"
         source = Capture.read(repo)
         report.update(source.summary(details))

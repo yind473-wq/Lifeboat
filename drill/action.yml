@@ -4,6 +4,9 @@ inputs:
   contract:
     description: Optional repository-relative path to a dependency contract.
     default: ''
+  expect-contract:
+    description: Separately reviewed contract ID. Leave unset to check the supplied contract without a pin.
+    default: 'unbound'
   fail-on-omissions:
     description: Return a failure if any tracked entry was excluded.
     default: 'false'
@@ -18,6 +21,7 @@ runs:
       shell: bash
       env:
         LIFEBOAT_CONTRACT: ${{ inputs.contract }}
+        LIFEBOAT_EXPECT_CONTRACT: ${{ inputs.expect-contract }}
         LIFEBOAT_STRICT: ${{ inputs.fail-on-omissions }}
       run: |
         set -euo pipefail

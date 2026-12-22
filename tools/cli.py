@@ -48,6 +48,7 @@ def main(argv=None):
         "--against", help="check an existing .lifeboat instead of creating a scratch copy"
     )
     drill.add_argument("--contract", help="validate a lifeboat.contract.v1 dependency graph")
+    drill.add_argument("--expect-contract", help="require the separately reviewed contract ID")
     drill.add_argument(
         "--fail-on-omissions", action="store_true", help="require no excluded Git paths"
     )
@@ -147,6 +148,7 @@ def main(argv=None):
             args.repo,
             against=args.against,
             contract=args.contract,
+            expect_contract=args.expect_contract,
             fail_on_omissions=args.fail_on_omissions,
             details=args.details,
         )

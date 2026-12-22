@@ -38,13 +38,14 @@ class ActionTests(unittest.TestCase):
     def git(self, *args):
         subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
 
-    def run_action(self, path, *args, contract="", strict="false"):
+    def run_action(self, path, *args, contract="", strict="false", pin="unbound"):
         env = {
             **os.environ,
             "GITHUB_WORKSPACE": str(self.repo),
             "PYTHONPATH": str(self.repo),
             "LIFEBOAT_CONTRACT": contract,
             "LIFEBOAT_STRICT": strict,
+            "LIFEBOAT_EXPECT_CONTRACT": pin,
         }
         run = subprocess.run(
             [sys.executable, "-I", str(ROOT / path), *args],
@@ -64,6 +65,24 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(report["comparison"]["exact"], 3)
         self.assertEqual(report["contract"]["required_files"], 1)
         self.assertNotIn("tools.py", json.dumps(report))
+
+    def test_pinned_contract_cannot_be_replaced_by_project(self):
+        def rehearse(pin="unbound"):
+            return self.run_action("drill/run.py", contract="check.json", pin=pin)
+
+        _, first = rehearse()
+        pin = first["contract"]["contract_id"]
+        self.assertFalse(first["contract_pin_checked"])
+        self.assertTrue(rehearse(pin)[1]["contract_pin_checked"])
+        contract = self.repo / "check.json"
+        contract.write_bytes(contract.read_bytes().replace(b"README.md", b"tools.py"))
+        self.assertEqual(rehearse()[0], 0)
+        for value in (pin, ""):
+            code, report = rehearse(value)
+            self.assertEqual((code, report["code"]), (1, "contract-pin-mismatch"))
+            self.assertNotIn("commit", report)
+            self.assertNotIn("tools.py", json.dumps(report))
+            self.assertFalse(report["contract_pin_checked"])
 
     def test_invalid_composite_input_is_blocked(self):
         for options in (

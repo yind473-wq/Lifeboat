@@ -21,6 +21,7 @@ def drill_repository(
     *,
     against: _Path | None = None,
     contract: _Path | None = None,
+    expect_contract: str | None = None,
     fail_on_omissions: bool = False,
     details: bool = False,
 ) -> _Report: ...

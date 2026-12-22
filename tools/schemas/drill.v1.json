@@ -18,6 +18,7 @@
     "files_id": {"$ref": "#/$defs/id"},
     "policy": {"type": "string"},
     "fail_on_omissions": {"type": "boolean"},
+    "contract_pin_checked": {"type": "boolean"},
     "files": {"type": "integer", "minimum": 1, "maximum": 5000},
     "bytes": {"$ref": "#/$defs/count"},
     "omitted": {"$ref": "#/$defs/count"},
@@ -47,6 +48,13 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "required": ["contract_pin_checked"],
+        "properties": {"contract_pin_checked": {"const": true}, "status": {"enum": ["passed", "incomplete"]}}
+      },
+      "then": {"required": ["contract"]}
+    },
     {
       "if": {"properties": {"status": {"const": "blocked"}}},
       "then": {"required": ["code","stage"]},

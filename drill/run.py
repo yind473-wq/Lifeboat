@@ -20,7 +20,14 @@ def main():
         strict = os.environ.get("LIFEBOAT_STRICT", "false").lower()
         if strict not in ("true", "false"):
             raise ValueError("invalid policy")
-        report = drill_repository(root, contract=contract, fail_on_omissions=strict == "true")
+        # Only the default opts out. An explicit empty CI variable must fail closed.
+        expected = os.environ.get("LIFEBOAT_EXPECT_CONTRACT", "unbound")
+        report = drill_repository(
+            root,
+            contract=contract,
+            expect_contract=None if expected == "unbound" else expected,
+            fail_on_omissions=strict == "true",
+        )
     except (OSError, KeyError, ValueError, RuntimeError):
         report = {
             "schema": "lifeboat.drill.v1",
