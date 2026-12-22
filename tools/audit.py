@@ -11,6 +11,10 @@ from pathlib import Path, PurePosixPath
 if __package__:
     from .git_source import git
 else:
+    # Isolated script mode (-I) omits even the script's own directory.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from git_source import git
 
 MAX_ENTRIES = 50000

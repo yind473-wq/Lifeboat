@@ -201,7 +201,9 @@ class CaptureTests(unittest.TestCase):
         self.commit({"lost": b"lost content"})
         obj = self.git("rev-parse", "HEAD:lost")
         # Only damage the synthetic, disposable fixture.
-        (self.repo / ".git" / "objects" / obj[:2] / obj[2:]).unlink()
+        missing = self.repo / ".git" / "objects" / obj[:2] / obj[2:]
+        missing.chmod(0o600)
+        missing.unlink()
         self.assertEqual(snapshot_repository(self.repo, output=self.bundle)["status"], "blocked")
         self.assertFalse(self.bundle.exists())
 

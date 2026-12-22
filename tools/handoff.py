@@ -11,6 +11,10 @@ if __package__:
     from .archive import MAX_ARCHIVE, parse_json, read_small, regular_file, require
     from .verify import verify
 else:
+    # Isolated script mode (-I) omits even the script's own directory.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from archive import MAX_ARCHIVE, parse_json, read_small, regular_file, require
     from verify import verify
 
