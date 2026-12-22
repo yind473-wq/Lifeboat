@@ -8,6 +8,7 @@ payload again as it copies it, even after the initial verification pass.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -157,7 +158,7 @@ def validate_members(rows: object) -> tuple[Member, ...]:
     return files
 
 
-def _check_directory(stream: BinaryIO) -> int:
+def _check_directory(stream: IO[bytes]) -> tuple[int, int]:
     """Cap central directory allocation before zipfile creates ZIP records.
 
     v1 accepts only conventional single-volume ZIP. The trailer may carry
@@ -182,19 +183,29 @@ def _check_directory(stream: BinaryIO) -> int:
         size <= MAX_META and offset + size == end - len(tail) + pos,
         "invalid or oversized ZIP directory",
     )
+    end_offset = end - len(tail) + pos
+    if end_offset >= 20:
+        stream.seek(end_offset - 20)
+        require(stream.read(4) != b"PK\x06\x07", "unsupported ZIP64 locator")
     # Do not trust the count in the trailer alone. zipfile enumerates by size.
     stream.seek(offset)
     remaining = size
     for _ in range(count):
         header = stream.read(46)
         require(len(header) == 46 and header[:4] == b"PK\x01\x02", "bad central entry")
+        require(struct.unpack_from("<H", header, 34)[0] == 0, "unsupported multi-volume entry")
+        require(
+            0xFFFFFFFF not in struct.unpack_from("<2I", header, 20)
+            and struct.unpack_from("<I", header, 42)[0] != 0xFFFFFFFF,
+            "unsupported ZIP64 entry",
+        )
         skip = sum(struct.unpack_from("<3H", header, 28))
         remaining -= 46 + skip
         require(remaining >= 0, "central directory overrun")
         stream.seek(skip, os.SEEK_CUR)
     require(remaining == 0, "unexpected central entries")
     stream.seek(0)
-    return count
+    return count, offset
 
 
 def _directory(archive, count, *, allow_directories):
@@ -210,7 +221,9 @@ def _directory(archive, count, *, allow_directories):
         require(path not in names and path not in directories, "duplicate entry")
         require(name.isascii() or info.flag_bits & 0x800, "non-UTF-8 ZIP name")
         mode = stat.S_IFMT(info.external_attr >> 16)
-        require(not info.flag_bits & 1 and info.compress_type in (0, 8), "unsupported ZIP entry")
+        require(
+            not info.flag_bits & ~0x80E and info.compress_type in (0, 8), "unsupported ZIP entry"
+        )
         if info.compress_type == zipfile.ZIP_STORED:
             require(info.compress_size == info.file_size, "invalid stored file length")
         if info.is_dir():
@@ -223,6 +236,69 @@ def _directory(archive, count, *, allow_directories):
         require(mode in (0, stat.S_IFREG), "non-regular entry")
         names[name] = info
     return names
+
+
+def local_ranges(stream, infos, directory_start):
+    """Validate even members skipped by a salvage plan before reading any data."""
+    offsets = {}
+    end = 0
+    for item in sorted(infos, key=lambda info: info.header_offset):
+        require(end <= item.header_offset <= directory_start - 30, "overlapping ZIP ranges")
+        stream.seek(item.header_offset)
+        header = stream.read(30)
+        require(len(header) == 30 and header[:4] == b"PK\x03\x04", "bad local file header")
+        flags, method = struct.unpack_from("<HH", header, 6)
+        crc, compressed, size, length, extra = struct.unpack_from("<IIIHH", header, 14)
+        require(
+            flags == item.flag_bits and method == item.compress_type, "inconsistent ZIP headers"
+        )
+        require(compressed != 0xFFFFFFFF and size != 0xFFFFFFFF, "ZIP64 local header")
+        if not flags & 8:
+            require(
+                (crc, compressed, size) == (item.CRC, item.compress_size, item.file_size),
+                "inconsistent ZIP lengths or CRC",
+            )
+        require(stream.read(length) == item.orig_filename.encode(), "inconsistent local path")
+        offset = item.header_offset + 30 + length + extra
+        end = offset + item.compress_size
+        require(end <= directory_start, "out of bounds ZIP payload")
+        offsets[item.filename] = offset
+    return offsets
+
+
+@dataclass
+class PayloadReader:
+    """Validated, seekable member ranges. One reader per archive, used sequentially."""
+
+    stream: IO[bytes]
+    offsets: dict[str, int]
+    names: dict[str, zipfile.ZipInfo]
+
+    def blocks(self, name):
+        # ZipExtFile truncates output to the declared size. Check the complete
+        # raw DEFLATE stream with bounded input and output before trusting a hash.
+        member = self.names[name]
+        self.stream.seek(self.offsets[name])
+        left = member.compress_size
+        decoder = zlib.decompressobj(-15) if member.compress_type == 8 else None
+        while left:
+            data = self.stream.read(min(CHUNK, left))
+            require(data, "truncated member")
+            left -= len(data)
+            if decoder is None:
+                yield data
+                continue
+            while data:
+                block = decoder.decompress(data, CHUNK)
+                require(not decoder.unused_data, "trailing compressed data")
+                if block:
+                    yield block
+                data = decoder.unconsumed_tail
+        if decoder is not None:
+            # Returned data can end at exactly a chunk boundary.
+            while block := decoder.decompress(b"", CHUNK):
+                yield block
+            require(decoder.eof and not decoder.unused_data, "incomplete DEFLATE stream")
 
 
 @dataclass
@@ -242,15 +318,19 @@ def checked_directory(path, budget: ReadBudget | None, *, allow_directories=Fals
         if budget is not None:
             budget.compressed -= os.fstat(stream.fileno()).st_size
             require(budget.compressed >= 0, "source archive budget exceeded")
-        count = _check_directory(stream)
+        count, directory_start = _check_directory(stream)
         with zipfile.ZipFile(stream) as archive:
-            yield archive, _directory(archive, count, allow_directories=allow_directories)
+            names = _directory(archive, count, allow_directories=allow_directories)
+            offsets = local_ranges(stream, archive.infolist(), directory_start)
+        yield PayloadReader(stream, offsets, names), names
 
 
 def _info(archive, names) -> tuple[tuple[Member, ...], list, bool]:
     require("lifeboat.json" in names, "manifest missing")
     require(names["lifeboat.json"].file_size <= MAX_META, "manifest too large")
-    manifest = parse_json(archive.read("lifeboat.json"))
+    meta = io.BytesIO()
+    hash_entry(archive, "lifeboat.json", names["lifeboat.json"].file_size, meta)
+    manifest = parse_json(meta.getvalue())
     require(
         isinstance(manifest, dict) and manifest.get("schema") == "lifeboat.bundle.v1",
         "unsupported manifest",
@@ -267,17 +347,18 @@ def _info(archive, names) -> tuple[tuple[Member, ...], list, bool]:
     return files, omitted, manifest.get("sensitiveFilesIncluded") is not False
 
 
-def hash_entry(archive, name: str, length: int, sink=None) -> str:
+def hash_entry(archive: PayloadReader, name: str, length: int, sink=None) -> str:
     digest = hashlib.sha256()
-    size = 0
-    with archive.open(name) as source:
-        while block := source.read(CHUNK):
-            size += len(block)
-            require(size <= length, "file size exceeded")
-            digest.update(block)
-            if sink is not None:
-                sink.write(block)
+    size = crc = 0
+    for block in archive.blocks(name):
+        size += len(block)
+        require(size <= length, "file size exceeded")
+        digest.update(block)
+        crc = zlib.crc32(block, crc)
+        if sink is not None:
+            sink.write(block)
     require(size == length, "file size mismatch")
+    require(crc == archive.names[name].CRC, "CRC mismatch")
     return digest.hexdigest()
 
 
@@ -285,7 +366,7 @@ def hash_entry(archive, name: str, length: int, sink=None) -> str:
 class FileSource:
     """Open handle scoped to an ExitStack. Never trust a previous read on copy."""
 
-    archive: zipfile.ZipFile
+    archive: PayloadReader
     prefix: str
 
     def copy(self, member: Member, sink: IO[bytes] | None = None) -> None:

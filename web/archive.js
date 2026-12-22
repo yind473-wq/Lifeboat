@@ -120,6 +120,7 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
     }
   }
   if (e < 0) throw Error("无有效 ZIP 中央目录");
+  if (e >= 20 && r32(e - 20) === 0x07064b50) throw Error("不支持 ZIP64");
   if (r16(e + 4) || r16(e + 6) || r16(e + 8) !== r16(e + 10)) throw Error("不支持分卷 ZIP");
   let count = r16(e + 10),
     startDir = r32(e + 16),
@@ -148,6 +149,8 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
       cl = r16(p + 32),
       off = r32(p + 42),
       mode = (r32(p + 38) >>> 16) & 0xf000;
+    if (r16(p + 34) || [comp, size, off].includes(0xffffffff))
+      throw Error("不支持分卷或 ZIP64 条目");
     if (p + 46 + nl + el + cl > e) throw Error("目录超出范围");
     let raw = filenameDecoder.decode(u.subarray(p + 46, p + 46 + nl));
     p += 46 + nl + el + cl;
@@ -159,6 +162,7 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
     seen.add(path);
     if (mode && mode !== (directory ? 0x4000 : 0x8000)) throw Error("不支持非普通文件");
     if (flags & 1) throw Error("不支持加密 ZIP");
+    if (flags & ~0x80e) throw Error("不支持的 ZIP 标志");
     if (method !== 0 && method !== 8) throw Error("不支持的 ZIP 压缩方式 " + method);
     if (method === 0 && comp !== size) throw Error("文件长度不符");
     if (directory && (size || (bundle && !allowDirectories))) throw Error("无效的目录条目");
@@ -173,6 +177,12 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
       r16(off + 6) !== flags
     )
       throw Error("文件头损坏");
+    if (r32(off + 18) === 0xffffffff || r32(off + 22) === 0xffffffff) throw Error("不支持 ZIP64");
+    if (
+      !(flags & 8) &&
+      (r32(off + 14) !== checksum || r32(off + 18) !== comp || r32(off + 22) !== size)
+    )
+      throw Error("ZIP 文件头的 CRC 或长度与中央目录不一致");
     let localName = off + 30,
       body = localName + r16(off + 26) + r16(off + 28);
     if (

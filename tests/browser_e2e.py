@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from zip_fixtures import extra_decoded_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -523,6 +524,11 @@ def test(browser_type, origin, work, mobile):
                 data = b"# Tampered"
             target.writestr(info.filename, data)
     page.locator("#zip").set_input_files(str(bad))
+    expect(page.locator("#status")).to_contain_text("导入失败")
+    expect(page.locator("#result")).to_be_hidden()
+    inconsistent = work / "inconsistent.lifeboat"
+    extra_decoded_bytes(inconsistent)
+    page.locator("#zip").set_input_files(inconsistent)
     expect(page.locator("#status")).to_contain_text("导入失败")
     expect(page.locator("#result")).to_be_hidden()
     assert not errors, errors
