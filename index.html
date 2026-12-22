@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Fj38h0OmrtSvYD/do8Rxt1GT1SQKdlgvQHJm20Xz2Q0='; style-src 'sha256-NcRG3eTSL3nPlRYJfYy2nJr/A1eOLnXmduob9FLlSow='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kAj1vNSmrtex6fFU771Da+UHL53DGQNzE3iJN1u5ylo='; style-src 'sha256-fCMJwxdDWCKYnKHV0xKmCngdzeQjjJJmqhkB7+qmbfI='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -151,7 +151,6 @@ button,
   line-height: 1.45;
   text-align: center;
   transition:
-    background-color 0.14s,
     border-color 0.14s,
     box-shadow 0.14s;
   touch-action: manipulation;
@@ -191,7 +190,7 @@ button:disabled,
 input:disabled + .btn,
 .btn[aria-disabled="true"] {
   background: #eef1f0;
-  color: #66797b;
+  color: #50696f;
   border-color: #dce3e2;
   cursor: not-allowed;
 }
@@ -1233,8 +1232,10 @@ footer a {
             <input type="file" id="reference">
             <span class="muted" id="referenceName">inventory.json</span>
           </div>
+          <label class="tick"><input id="salvageMode" type="checkbox" aria-describedby="salvageHint" autocomplete="off">抢救模式（普通 ZIP 或受损救生包）</label>
+          <p id="salvageHint" hidden>必须核对单独保存的清单编号。只取内容匹配的完整文件，跳过损坏项。原备份的完整性未经确认。</p>
           <div class="pick">
-            <label class="btn" role="button" for="donors" tabindex="0">添加救生包</label>
+            <label id="donorLabel" class="btn" role="button" for="donors" tabindex="0">添加救生包</label>
             <input type="file" id="donors" multiple>
             <span class="muted" id="donorCount">可分次添加 1 至 8 个 .lifeboat</span>
           </div>
@@ -1260,6 +1261,7 @@ footer a {
         <div class="section-top"><h2 id="coverageTitle">恢复结果</h2><span class="tag" id="coverageTag"></span></div>
         <progress id="progress" max="1" value="0" aria-label="可恢复文件比例"></progress>
         <p id="recoverySummary"></p>
+        <p id="salvageSummary" hidden></p>
         <p id="lossSummary"></p>
         <div class="actions">
           <button id="addExample" class="primary" hidden>加入第二份示例备份</button>
@@ -1306,7 +1308,7 @@ footer a {
     <h3>备份时保存三样东西</h3>
     <p>保存 project.lifeboat 和 inventory.json。前者包含文件，后者记录应有内容。把 64 位清单编号另存到可信的位置，例如密码管理器。不要只把三者放在一台设备上。</p>
     <h3>在另一台设备上恢复</h3>
-    <p>完整的救生包可直接导入并还原为 ZIP。若只有残缺副本，请用“多包恢复”，选清单和多份救生包，再输入原编号。所有文件都找到后才能生成新的救生包。原件保持不变。</p>
+    <p>完整的救生包可直接导入并还原为 ZIP。若只有残缺副本，请用“多包恢复”，选清单和多份救生包，再输入原编号。所有文件都找到后才能生成新的救生包。原件保持不变。普通 ZIP 或局部损坏的备份可尝试“抢救模式”，需提供清单和单独保存的编号。</p>
     <h3>隐私与安全</h3>
     <p>本页不上传文件或运行导入的代码。备份未加密，自动筛查会有遗漏。归档校验只说明内容一致，仍需自行判断来源、保管清单和审查恢复的代码。关闭页面会清除本次会话。</p>
     <h3>在电脑上独立验证</h3>
@@ -1419,7 +1421,9 @@ function entry(path, bytes) {
     note: wanted && bytes.length > MAXFILE ? "文本超过 2 MB，未读取" : null,
   };
 }
-async function readZip(file, bundle = false, { binary = false, maxPayload = MAXTOTAL } = {}) {
+// Validate the entire directory before decoding any members. A recovery
+// may skip unreadable payloads, never unsafe names or invalid envelopes.
+async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) {
   if (file.size > (bundle ? MAXBUNDLE : MAXZIP)) throw Error("归档文件超过容量限制");
   let b = await file.arrayBuffer(),
     v = new DataView(b),
@@ -1471,14 +1475,13 @@ async function readZip(file, bundle = false, { binary = false, maxPayload = MAXT
       throw Error("救生包文件名缺少 UTF-8 标记");
     if (seen.has(path)) throw Error("重复或无效文件路径");
     seen.add(path);
-    if (mode !== 0 && mode !== 0x8000 && !(directory && mode === 0x4000))
-      throw Error("不支持非普通文件");
+    if (mode && mode !== (directory ? 0x4000 : 0x8000)) throw Error("不支持非普通文件");
     if (flags & 1) throw Error("不支持加密 ZIP");
-    if (directory) {
-      if (bundle) throw Error("救生包不允许目录条目");
-      continue;
-    }
-    if (bundle && path === "lifeboat.json" && size > META_LIMIT) throw Error("清单过大");
+    if (method !== 0 && method !== 8) throw Error("不支持的 ZIP 压缩方式 " + method);
+    if (method === 0 && comp !== size) throw Error("文件长度不符");
+    if (directory && (size || (bundle && !allowDirectories))) throw Error("无效的目录条目");
+    if (bundle && !allowDirectories && path === "lifeboat.json" && size > META_LIMIT)
+      throw Error("清单过大");
     total += size;
     if (total > limit) throw Error("归档解压体积超限");
     if (
@@ -1496,42 +1499,8 @@ async function readZip(file, bundle = false, { binary = false, maxPayload = MAXT
     )
       throw Error("压缩内容越界或名称不符");
     intervals.push([off, body + comp]);
-    let data = u.subarray(body, body + comp),
-      bytes;
-    if (method === 0) {
-      if (comp !== size) throw Error("文件长度不符");
-      bytes = data;
-    } else if (method === 8) {
-      if (typeof DecompressionStream === "undefined") throw Error("浏览器不支持 ZIP 解压");
-      let reader;
-      try {
-        reader = new Blob([data])
-          .stream()
-          .pipeThrough(new DecompressionStream("deflate-raw"))
-          .getReader();
-      } catch {
-        throw Error("浏览器不支持 raw deflate，请尝试新版 Safari 或 Chrome");
-      }
-      bytes = new Uint8Array(size);
-      let n = 0;
-      try {
-        while (true) {
-          let z = await reader.read();
-          if (z.done) break;
-          if (n + z.value.length > size) {
-            await reader.cancel();
-            throw Error("解压长度超限");
-          }
-          bytes.set(z.value, n);
-          n += z.value.length;
-        }
-        if (n !== size) throw Error("解压长度不符");
-      } finally {
-        reader.releaseLock();
-      }
-    } else throw Error("不支持的 ZIP 压缩方式 " + method);
-    if (crc32(bytes) !== checksum) throw Error("CRC 校验失败：" + path);
-    files.push(binary ? { path, bytes, size } : entry(path, bytes));
+    if (!directory)
+      files.push({ path, size, method, checksum, data: u.subarray(body, body + comp) });
   }
   intervals.sort((a, b) => a[0] - b[0]);
   if (intervals.some(([start], i) => i > 0 && start < intervals[i - 1][1]))
@@ -1540,6 +1509,58 @@ async function readZip(file, bundle = false, { binary = false, maxPayload = MAXT
   checkPaths(files.map((f) => f.path));
   return files;
 }
+// Return null for an individual corrupt payload only in explicit salvage mode.
+async function readMember({ path, size, method, checksum, data }, salvage = false) {
+  let bytes = data;
+  if (method === 8) {
+    let reader;
+    try {
+      reader = new Blob([data])
+        .stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"))
+        .getReader();
+    } catch {
+      throw Error("浏览器不支持 raw deflate，请尝试新版 Safari 或 Chrome");
+    }
+    bytes = new Uint8Array(size);
+    let n = 0;
+    try {
+      while (true) {
+        const z = await reader.read();
+        if (z.done) break;
+        if (n + z.value.length > size) {
+          await reader.cancel();
+          throw Error("解压长度超限");
+        }
+        bytes.set(z.value, n);
+        n += z.value.length;
+      }
+      if (n !== size) throw Error("解压长度不符");
+    } catch (error) {
+      if (salvage) return null;
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  if (crc32(bytes) !== checksum) {
+    if (salvage) return null;
+    throw Error("CRC 校验失败：" + path);
+  }
+  return bytes;
+}
+
+async function readZip(file, bundle = false, { binary = false, maxPayload = MAXTOTAL } = {}) {
+  const members = await zipDirectory(file, bundle, maxPayload);
+  const files = [];
+  for (const member of members) {
+    const { path, size } = member;
+    const bytes = await readMember(member);
+    files.push(binary ? { path, bytes, size } : entry(path, bytes));
+  }
+  return files;
+}
+
 async function readFiles(list) {
   let total = 0,
     files = [],
@@ -2285,7 +2306,7 @@ async function snapshotForCompare(file) {
     if (entries.some((entry) => entry.path === "project.lifeboat"))
       throw Error("请先解压迁移包，再选择里面的 project.lifeboat。");
     throw Error(
-      "这个压缩包缺少救生包清单。请选择“检查与备份”生成的 project.lifeboat，普通源码 ZIP 无法比较。",
+      "这个压缩包缺少救生包清单。请选择“检查与备份”生成的 project.lifeboat，普通源码 ZIP 无法比较。有独立恢复清单时，可在“多包恢复”中启用抢救模式。",
     );
   }
   const v = await verifyBundle(entries);
@@ -2548,12 +2569,11 @@ function chooseCover(masks, sizes) {
   return best.selected;
 }
 
-async function solveRecovery(target, donors) {
+async function solveRecovery(target, donors, names = new Set()) {
   if (!donors.length || donors.length > MAX_SOURCES) throw Error("请提供 1 到 8 个救生包。");
   const unique = new Map(donors.map((inv) => [inv.summary.files_id, inv]));
   const ids = [...unique.keys()].sort();
-  const masks = new Map(),
-    names = new Set();
+  const masks = new Map();
   const index = ids.map((id, i) => {
     const byPath = new Map(),
       byContent = new Map();
@@ -2632,7 +2652,7 @@ async function inspectDonor(file, remaining, collect) {
     maxPayload: Math.min(remaining, MAXTOTAL),
   });
   if (!entries.some((f) => f.path === "lifeboat.json"))
-    throw Error("请选 .lifeboat 救生包。普通 ZIP 不含校验清单，迁移包需先解压。");
+    throw Error("请选 .lifeboat 救生包。普通 ZIP 需启用抢救模式，迁移包请先解压。");
   const { manifest, files } = await verifyBundle(entries, { binary: true });
   const donor = await referenceFromBundle(manifest);
   if (donor.summary.bytes > remaining) throw Error("解压后的备份总量超过 300 MiB。");
@@ -2640,22 +2660,105 @@ async function inspectDonor(file, remaining, collect) {
   return donor;
 }
 
-async function planRecovery(target, archives, expected = "", progress = () => {}, collect = null) {
+// Match only complete members against an independently pinned inventory.
+// The donor's manifest is untrusted here and contributes no evidence.
+async function inspectFragments(file, remaining, state, collect) {
+  const all = await zipDirectory(file, true, Math.min(remaining, MAXTOTAL), true);
+  const wrapped =
+    all.some((f) => f.path === "lifeboat.json") &&
+    all.every((f) => f.path === "lifeboat.json" || f.path.startsWith("project/"));
+  if (wrapped && all.find((f) => f.path === "lifeboat.json").size > META_LIMIT)
+    throw Error("清单过大。");
+  const entries = wrapped ? all.filter((f) => f.path !== "lifeboat.json") : all;
+  const pathOf = (f) => (wrapped ? f.path.slice("project/".length) : f.path);
+  if (entries.length > MAXCOUNT) throw Error("文件过多。");
+  checkPaths(entries.map(pathOf));
+  const payload = entries.reduce((n, f) => n + f.size, 0);
+  if (payload > Math.min(MAXTOTAL, remaining)) throw Error("备份解压体积超限。");
+  const { wanted, observed, totals } = state;
+  const files = [],
+    selected = [];
+  for (const member of entries) {
+    const path = pathOf(member);
+    observed.add(path);
+    const hashes = wanted.get(member.size);
+    if (!hashes) {
+      totals.skipped_length++;
+      continue;
+    }
+    const bytes = await readMember(member, true);
+    if (!bytes) {
+      totals.unreadable++;
+      continue;
+    }
+    const digest = await sha256(bytes);
+    if (!hashes.has(digest)) {
+      totals.wrong_content++;
+      continue;
+    }
+    totals.matched++;
+    files.push({ path, bytes: member.size, sha256: digest });
+    if (collect) selected.push({ path, bytes });
+  }
+  files.sort((a, b) => comparePath(a.path, b.path));
+  const files_id = await fingerprint([
+    "lifeboat.files.v1",
+    files.map((f) => [f.path, f.bytes, f.sha256]),
+  ]);
+  if (collect) collect(files_id, selected);
+  const summary = { files_id, files: files.length, bytes: files.reduce((n, f) => n + f.bytes, 0) };
+  return { data: { files }, summary, payload };
+}
+
+async function planRecovery(
+  target,
+  archives,
+  expected = "",
+  progress = () => {},
+  collect = null,
+  salvage = false,
+) {
+  if (salvage && !expected) throw Error("抢救模式必须先输入单独保存的清单编号。");
   if (expected && expected !== target.summary.inventory_id)
     throw Error("清单编号与单独保存的编号不一致。请重新确认清单来源。");
-  if (archives.length < 1 || archives.length > MAX_SOURCES) throw Error("请提供 1 到 8 个救生包。");
+  if (archives.length < 1 || archives.length > MAX_SOURCES) throw Error("请提供 1 到 8 份备份。");
   if (archives.reduce((n, f) => n + f.size, 0) > 2 * MAXBUNDLE)
-    throw Error("救生包合计不能超过 320 MiB。");
+    throw Error("备份合计不能超过 320 MiB。");
   const donors = [];
+  const state = {
+    wanted: new Map(),
+    observed: new Set(),
+    totals: { matched: 0, unreadable: 0, wrong_content: 0, skipped_length: 0 },
+  };
+  if (salvage) {
+    for (const f of target.data.files) {
+      if (!state.wanted.has(f.bytes)) state.wanted.set(f.bytes, new Set());
+      state.wanted.get(f.bytes).add(f.sha256);
+    }
+  }
   let remaining = 2 * MAXTOTAL;
   for (const file of archives) {
     progress(donors.length + 1, archives.length);
-    // Retain only metadata after each verification pass, not all source payloads.
-    const donor = await inspectDonor(file, remaining, collect);
-    remaining -= donor.summary.bytes;
+    const donor = salvage
+      ? await inspectFragments(file, remaining, state, collect)
+      : await inspectDonor(file, remaining, collect);
+    // Charge the full size, including skipped/unreadable entries.
+    remaining -= salvage ? donor.payload : donor.summary.bytes;
     donors.push(donor);
   }
-  return { ...(await solveRecovery(target, donors)), pin_checked: Boolean(expected) };
+  const report = {
+    ...(await solveRecovery(target, donors, state.observed)),
+    pin_checked: Boolean(expected),
+  };
+  return salvage
+    ? {
+        ...report,
+        schema: "lifeboat.salvage.v1",
+        source_integrity: "not-established",
+        selection: "pinned-whole-files-only",
+        entries: state.totals,
+      }
+    : report;
 }
 
 async function rebuildRecovery(target, archives, expected, preview, progress) {
@@ -2673,7 +2776,14 @@ async function rebuildRecovery(target, archives, expected, preview, progress) {
     for (const f of files) if (requests.get(key).has(f.path)) selected.set(f.path, f.bytes.slice()); // release an archive's backing buffer
     recovered.set(key, selected);
   }
-  const report = await planRecovery(target, archives, expected, progress, collect);
+  const report = await planRecovery(
+    target,
+    archives,
+    expected,
+    progress,
+    collect,
+    preview.schema === "lifeboat.salvage.v1",
+  );
   if (report.plan_id !== preview.plan_id || report.status !== "ready")
     throw Error("备份内容已变化，请重新检查。");
   const manifest = {
@@ -3214,10 +3324,19 @@ function invalidateRecovery() {
 }
 function redrawSelections() {
   invalidateRecovery();
+  const salvage = $("salvageMode").checked;
+  $("salvageHint").hidden = !salvage;
+  $("donorLabel").textContent = salvage ? "添加 ZIP 或救生包" : "添加救生包";
+  $("expected").required = salvage;
+  $("expected").placeholder = salvage
+    ? "检查前需输入 64 位清单编号"
+    : "检查时可留空，下载恢复包前需核对";
   $("referenceName").textContent = example ? "练习清单" : referenceFile?.name || "inventory.json";
   $("donorCount").textContent = archives.length
     ? "已添加 " + archives.length + " 份"
-    : "可分次添加 1 至 8 个 .lifeboat";
+    : salvage
+      ? "可分次添加 1 至 8 份备份"
+      : "可分次添加 1 至 8 个 .lifeboat";
   $("donorList").replaceChildren();
   for (const [index, file] of archives.entries()) {
     const row = listItem("donorList", file.name, "");
@@ -3239,8 +3358,16 @@ function resetRecovery() {
   archives = [];
   $("reference").value = $("donors").value = $("expected").value = "";
   $("expected").readOnly = false;
+  $("salvageMode").checked = false;
   redrawSelections();
 }
+$("salvageMode").onchange = () => {
+  if (busy) return;
+  const mode = $("salvageMode").checked;
+  if (example) resetRecovery();
+  $("salvageMode").checked = mode;
+  redrawSelections();
+};
 $("resetRescue").onclick = () => {
   if (!busy) resetRecovery();
 };
@@ -3272,12 +3399,17 @@ function expectedPin() {
 function updateGate() {
   if (!preview) return;
   const checked = expectedPin() === preview.target.summary.inventory_id;
+  if (!checked && preview.report.schema === "lifeboat.salvage.v1") {
+    invalidateRecovery();
+    $("rescueStatus").textContent = "编号已修改，请重新检查备份。";
+    return;
+  }
   const complete = preview.report.status !== "incomplete";
   const button = $("rescueDownload");
   button.disabled = busy || !complete || !checked;
   button.hidden = !complete;
   $("recoveryAction").textContent = !complete
-    ? "请补充其他救生包后再检查。"
+    ? "请补充其他备份后再检查。"
     : !checked
       ? expectedPin()
         ? "清单编号不匹配，无法下载。"
@@ -3308,13 +3440,27 @@ function showRecovery(target, report, donorIds) {
     c.same_path +
     " 个，换路径找回 " +
     c.remapped +
-    " 个，同名内容不同 " +
+    " 个，同名未匹配 " +
     c.different +
     " 个，缺失 " +
     c.missing +
     " 个。原清单另有 " +
     report.target.omitted +
     " 个排除项。";
+  $("salvageSummary").hidden = !report.entries;
+  if (report.entries) {
+    const e = report.entries;
+    $("salvageSummary").textContent =
+      "抢救模式仅核对清单中的内容，原备份完整性未经确认。匹配 " +
+      e.matched +
+      " 项，无法读取 " +
+      e.unreadable +
+      " 项，内容不符 " +
+      e.wrong_content +
+      " 项，长度不符 " +
+      e.skipped_length +
+      " 项。";
+  }
   $("lossSummary").textContent =
     "至少需要 " +
     report.minimum_sources_for_available +
@@ -3328,7 +3474,7 @@ function showRecovery(target, report, donorIds) {
     same_path: "原件一致",
     remapped: "取自其他路径",
     missing: "未找到",
-    different: "版本不符",
+    different: "同名未匹配",
   };
   for (const m of [...report.mapping].sort(rank)) {
     if ($("mapping").childElementCount >= 80) break;
@@ -3347,9 +3493,11 @@ function showRecovery(target, report, donorIds) {
   $("rescueExport").disabled = false;
   $("coverage").hidden = false;
   $("rescue").classList.add("active-work");
-  $("rescueStatus").textContent = complete
-    ? "已校验全部输入，可找回所有归档文件。"
-    : "已校验全部输入，仍有文件未找回。";
+  $("rescueStatus").textContent = report.entries
+    ? "已按清单逐项查找，原备份完整性未经确认。"
+    : complete
+      ? "已校验全部输入，可找回所有归档文件。"
+      : "已校验全部输入，仍有文件未找回。";
 }
 async function runRecovery(mode = "plan") {
   if (busy) return;
@@ -3397,8 +3545,13 @@ async function runRecovery(mode = "plan") {
     }
     const target = example?.target || (await readReference(referenceFile));
     const ids = [];
-    const plan = await planRecovery(target, archives, expectedPin(), progressText, (key) =>
-      ids.push(key),
+    const plan = await planRecovery(
+      target,
+      archives,
+      expectedPin(),
+      progressText,
+      (key) => ids.push(key),
+      $("salvageMode").checked,
     );
     showRecovery(target, plan, ids);
     if (!$("rescue").hidden) $("coverage").scrollIntoView({ block: "nearest" });

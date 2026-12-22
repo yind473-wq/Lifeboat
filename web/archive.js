@@ -103,7 +103,9 @@ function entry(path, bytes) {
     note: wanted && bytes.length > MAXFILE ? "文本超过 2 MB，未读取" : null,
   };
 }
-async function readZip(file, bundle = false, { binary = false, maxPayload = MAXTOTAL } = {}) {
+// Validate the entire directory before decoding any members. A recovery
+// may skip unreadable payloads, never unsafe names or invalid envelopes.
+async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) {
   if (file.size > (bundle ? MAXBUNDLE : MAXZIP)) throw Error("归档文件超过容量限制");
   let b = await file.arrayBuffer(),
     v = new DataView(b),
@@ -155,14 +157,13 @@ async function readZip(file, bundle = false, { binary = false, maxPayload = MAXT
       throw Error("救生包文件名缺少 UTF-8 标记");
     if (seen.has(path)) throw Error("重复或无效文件路径");
     seen.add(path);
-    if (mode !== 0 && mode !== 0x8000 && !(directory && mode === 0x4000))
-      throw Error("不支持非普通文件");
+    if (mode && mode !== (directory ? 0x4000 : 0x8000)) throw Error("不支持非普通文件");
     if (flags & 1) throw Error("不支持加密 ZIP");
-    if (directory) {
-      if (bundle) throw Error("救生包不允许目录条目");
-      continue;
-    }
-    if (bundle && path === "lifeboat.json" && size > META_LIMIT) throw Error("清单过大");
+    if (method !== 0 && method !== 8) throw Error("不支持的 ZIP 压缩方式 " + method);
+    if (method === 0 && comp !== size) throw Error("文件长度不符");
+    if (directory && (size || (bundle && !allowDirectories))) throw Error("无效的目录条目");
+    if (bundle && !allowDirectories && path === "lifeboat.json" && size > META_LIMIT)
+      throw Error("清单过大");
     total += size;
     if (total > limit) throw Error("归档解压体积超限");
     if (
@@ -180,42 +181,8 @@ async function readZip(file, bundle = false, { binary = false, maxPayload = MAXT
     )
       throw Error("压缩内容越界或名称不符");
     intervals.push([off, body + comp]);
-    let data = u.subarray(body, body + comp),
-      bytes;
-    if (method === 0) {
-      if (comp !== size) throw Error("文件长度不符");
-      bytes = data;
-    } else if (method === 8) {
-      if (typeof DecompressionStream === "undefined") throw Error("浏览器不支持 ZIP 解压");
-      let reader;
-      try {
-        reader = new Blob([data])
-          .stream()
-          .pipeThrough(new DecompressionStream("deflate-raw"))
-          .getReader();
-      } catch {
-        throw Error("浏览器不支持 raw deflate，请尝试新版 Safari 或 Chrome");
-      }
-      bytes = new Uint8Array(size);
-      let n = 0;
-      try {
-        while (true) {
-          let z = await reader.read();
-          if (z.done) break;
-          if (n + z.value.length > size) {
-            await reader.cancel();
-            throw Error("解压长度超限");
-          }
-          bytes.set(z.value, n);
-          n += z.value.length;
-        }
-        if (n !== size) throw Error("解压长度不符");
-      } finally {
-        reader.releaseLock();
-      }
-    } else throw Error("不支持的 ZIP 压缩方式 " + method);
-    if (crc32(bytes) !== checksum) throw Error("CRC 校验失败：" + path);
-    files.push(binary ? { path, bytes, size } : entry(path, bytes));
+    if (!directory)
+      files.push({ path, size, method, checksum, data: u.subarray(body, body + comp) });
   }
   intervals.sort((a, b) => a[0] - b[0]);
   if (intervals.some(([start], i) => i > 0 && start < intervals[i - 1][1]))
@@ -224,6 +191,58 @@ async function readZip(file, bundle = false, { binary = false, maxPayload = MAXT
   checkPaths(files.map((f) => f.path));
   return files;
 }
+// Return null for an individual corrupt payload only in explicit salvage mode.
+async function readMember({ path, size, method, checksum, data }, salvage = false) {
+  let bytes = data;
+  if (method === 8) {
+    let reader;
+    try {
+      reader = new Blob([data])
+        .stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"))
+        .getReader();
+    } catch {
+      throw Error("浏览器不支持 raw deflate，请尝试新版 Safari 或 Chrome");
+    }
+    bytes = new Uint8Array(size);
+    let n = 0;
+    try {
+      while (true) {
+        const z = await reader.read();
+        if (z.done) break;
+        if (n + z.value.length > size) {
+          await reader.cancel();
+          throw Error("解压长度超限");
+        }
+        bytes.set(z.value, n);
+        n += z.value.length;
+      }
+      if (n !== size) throw Error("解压长度不符");
+    } catch (error) {
+      if (salvage) return null;
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  if (crc32(bytes) !== checksum) {
+    if (salvage) return null;
+    throw Error("CRC 校验失败：" + path);
+  }
+  return bytes;
+}
+
+async function readZip(file, bundle = false, { binary = false, maxPayload = MAXTOTAL } = {}) {
+  const members = await zipDirectory(file, bundle, maxPayload);
+  const files = [];
+  for (const member of members) {
+    const { path, size } = member;
+    const bytes = await readMember(member);
+    files.push(binary ? { path, bytes, size } : entry(path, bytes));
+  }
+  return files;
+}
+
 async function readFiles(list) {
   let total = 0,
     files = [],

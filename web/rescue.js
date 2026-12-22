@@ -125,12 +125,11 @@ function chooseCover(masks, sizes) {
   return best.selected;
 }
 
-async function solveRecovery(target, donors) {
+async function solveRecovery(target, donors, names = new Set()) {
   if (!donors.length || donors.length > MAX_SOURCES) throw Error("请提供 1 到 8 个救生包。");
   const unique = new Map(donors.map((inv) => [inv.summary.files_id, inv]));
   const ids = [...unique.keys()].sort();
-  const masks = new Map(),
-    names = new Set();
+  const masks = new Map();
   const index = ids.map((id, i) => {
     const byPath = new Map(),
       byContent = new Map();
@@ -209,7 +208,7 @@ async function inspectDonor(file, remaining, collect) {
     maxPayload: Math.min(remaining, MAXTOTAL),
   });
   if (!entries.some((f) => f.path === "lifeboat.json"))
-    throw Error("请选 .lifeboat 救生包。普通 ZIP 不含校验清单，迁移包需先解压。");
+    throw Error("请选 .lifeboat 救生包。普通 ZIP 需启用抢救模式，迁移包请先解压。");
   const { manifest, files } = await verifyBundle(entries, { binary: true });
   const donor = await referenceFromBundle(manifest);
   if (donor.summary.bytes > remaining) throw Error("解压后的备份总量超过 300 MiB。");
@@ -217,22 +216,105 @@ async function inspectDonor(file, remaining, collect) {
   return donor;
 }
 
-async function planRecovery(target, archives, expected = "", progress = () => {}, collect = null) {
+// Match only complete members against an independently pinned inventory.
+// The donor's manifest is untrusted here and contributes no evidence.
+async function inspectFragments(file, remaining, state, collect) {
+  const all = await zipDirectory(file, true, Math.min(remaining, MAXTOTAL), true);
+  const wrapped =
+    all.some((f) => f.path === "lifeboat.json") &&
+    all.every((f) => f.path === "lifeboat.json" || f.path.startsWith("project/"));
+  if (wrapped && all.find((f) => f.path === "lifeboat.json").size > META_LIMIT)
+    throw Error("清单过大。");
+  const entries = wrapped ? all.filter((f) => f.path !== "lifeboat.json") : all;
+  const pathOf = (f) => (wrapped ? f.path.slice("project/".length) : f.path);
+  if (entries.length > MAXCOUNT) throw Error("文件过多。");
+  checkPaths(entries.map(pathOf));
+  const payload = entries.reduce((n, f) => n + f.size, 0);
+  if (payload > Math.min(MAXTOTAL, remaining)) throw Error("备份解压体积超限。");
+  const { wanted, observed, totals } = state;
+  const files = [],
+    selected = [];
+  for (const member of entries) {
+    const path = pathOf(member);
+    observed.add(path);
+    const hashes = wanted.get(member.size);
+    if (!hashes) {
+      totals.skipped_length++;
+      continue;
+    }
+    const bytes = await readMember(member, true);
+    if (!bytes) {
+      totals.unreadable++;
+      continue;
+    }
+    const digest = await sha256(bytes);
+    if (!hashes.has(digest)) {
+      totals.wrong_content++;
+      continue;
+    }
+    totals.matched++;
+    files.push({ path, bytes: member.size, sha256: digest });
+    if (collect) selected.push({ path, bytes });
+  }
+  files.sort((a, b) => comparePath(a.path, b.path));
+  const files_id = await fingerprint([
+    "lifeboat.files.v1",
+    files.map((f) => [f.path, f.bytes, f.sha256]),
+  ]);
+  if (collect) collect(files_id, selected);
+  const summary = { files_id, files: files.length, bytes: files.reduce((n, f) => n + f.bytes, 0) };
+  return { data: { files }, summary, payload };
+}
+
+async function planRecovery(
+  target,
+  archives,
+  expected = "",
+  progress = () => {},
+  collect = null,
+  salvage = false,
+) {
+  if (salvage && !expected) throw Error("抢救模式必须先输入单独保存的清单编号。");
   if (expected && expected !== target.summary.inventory_id)
     throw Error("清单编号与单独保存的编号不一致。请重新确认清单来源。");
-  if (archives.length < 1 || archives.length > MAX_SOURCES) throw Error("请提供 1 到 8 个救生包。");
+  if (archives.length < 1 || archives.length > MAX_SOURCES) throw Error("请提供 1 到 8 份备份。");
   if (archives.reduce((n, f) => n + f.size, 0) > 2 * MAXBUNDLE)
-    throw Error("救生包合计不能超过 320 MiB。");
+    throw Error("备份合计不能超过 320 MiB。");
   const donors = [];
+  const state = {
+    wanted: new Map(),
+    observed: new Set(),
+    totals: { matched: 0, unreadable: 0, wrong_content: 0, skipped_length: 0 },
+  };
+  if (salvage) {
+    for (const f of target.data.files) {
+      if (!state.wanted.has(f.bytes)) state.wanted.set(f.bytes, new Set());
+      state.wanted.get(f.bytes).add(f.sha256);
+    }
+  }
   let remaining = 2 * MAXTOTAL;
   for (const file of archives) {
     progress(donors.length + 1, archives.length);
-    // Retain only metadata after each verification pass, not all source payloads.
-    const donor = await inspectDonor(file, remaining, collect);
-    remaining -= donor.summary.bytes;
+    const donor = salvage
+      ? await inspectFragments(file, remaining, state, collect)
+      : await inspectDonor(file, remaining, collect);
+    // Charge the full size, including skipped/unreadable entries.
+    remaining -= salvage ? donor.payload : donor.summary.bytes;
     donors.push(donor);
   }
-  return { ...(await solveRecovery(target, donors)), pin_checked: Boolean(expected) };
+  const report = {
+    ...(await solveRecovery(target, donors, state.observed)),
+    pin_checked: Boolean(expected),
+  };
+  return salvage
+    ? {
+        ...report,
+        schema: "lifeboat.salvage.v1",
+        source_integrity: "not-established",
+        selection: "pinned-whole-files-only",
+        entries: state.totals,
+      }
+    : report;
 }
 
 async function rebuildRecovery(target, archives, expected, preview, progress) {
@@ -250,7 +332,14 @@ async function rebuildRecovery(target, archives, expected, preview, progress) {
     for (const f of files) if (requests.get(key).has(f.path)) selected.set(f.path, f.bytes.slice()); // release an archive's backing buffer
     recovered.set(key, selected);
   }
-  const report = await planRecovery(target, archives, expected, progress, collect);
+  const report = await planRecovery(
+    target,
+    archives,
+    expected,
+    progress,
+    collect,
+    preview.schema === "lifeboat.salvage.v1",
+  );
   if (report.plan_id !== preview.plan_id || report.status !== "ready")
     throw Error("备份内容已变化，请重新检查。");
   const manifest = {

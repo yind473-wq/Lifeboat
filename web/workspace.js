@@ -92,10 +92,19 @@ function invalidateRecovery() {
 }
 function redrawSelections() {
   invalidateRecovery();
+  const salvage = $("salvageMode").checked;
+  $("salvageHint").hidden = !salvage;
+  $("donorLabel").textContent = salvage ? "添加 ZIP 或救生包" : "添加救生包";
+  $("expected").required = salvage;
+  $("expected").placeholder = salvage
+    ? "检查前需输入 64 位清单编号"
+    : "检查时可留空，下载恢复包前需核对";
   $("referenceName").textContent = example ? "练习清单" : referenceFile?.name || "inventory.json";
   $("donorCount").textContent = archives.length
     ? "已添加 " + archives.length + " 份"
-    : "可分次添加 1 至 8 个 .lifeboat";
+    : salvage
+      ? "可分次添加 1 至 8 份备份"
+      : "可分次添加 1 至 8 个 .lifeboat";
   $("donorList").replaceChildren();
   for (const [index, file] of archives.entries()) {
     const row = listItem("donorList", file.name, "");
@@ -117,8 +126,16 @@ function resetRecovery() {
   archives = [];
   $("reference").value = $("donors").value = $("expected").value = "";
   $("expected").readOnly = false;
+  $("salvageMode").checked = false;
   redrawSelections();
 }
+$("salvageMode").onchange = () => {
+  if (busy) return;
+  const mode = $("salvageMode").checked;
+  if (example) resetRecovery();
+  $("salvageMode").checked = mode;
+  redrawSelections();
+};
 $("resetRescue").onclick = () => {
   if (!busy) resetRecovery();
 };
@@ -150,12 +167,17 @@ function expectedPin() {
 function updateGate() {
   if (!preview) return;
   const checked = expectedPin() === preview.target.summary.inventory_id;
+  if (!checked && preview.report.schema === "lifeboat.salvage.v1") {
+    invalidateRecovery();
+    $("rescueStatus").textContent = "编号已修改，请重新检查备份。";
+    return;
+  }
   const complete = preview.report.status !== "incomplete";
   const button = $("rescueDownload");
   button.disabled = busy || !complete || !checked;
   button.hidden = !complete;
   $("recoveryAction").textContent = !complete
-    ? "请补充其他救生包后再检查。"
+    ? "请补充其他备份后再检查。"
     : !checked
       ? expectedPin()
         ? "清单编号不匹配，无法下载。"
@@ -186,13 +208,27 @@ function showRecovery(target, report, donorIds) {
     c.same_path +
     " 个，换路径找回 " +
     c.remapped +
-    " 个，同名内容不同 " +
+    " 个，同名未匹配 " +
     c.different +
     " 个，缺失 " +
     c.missing +
     " 个。原清单另有 " +
     report.target.omitted +
     " 个排除项。";
+  $("salvageSummary").hidden = !report.entries;
+  if (report.entries) {
+    const e = report.entries;
+    $("salvageSummary").textContent =
+      "抢救模式仅核对清单中的内容，原备份完整性未经确认。匹配 " +
+      e.matched +
+      " 项，无法读取 " +
+      e.unreadable +
+      " 项，内容不符 " +
+      e.wrong_content +
+      " 项，长度不符 " +
+      e.skipped_length +
+      " 项。";
+  }
   $("lossSummary").textContent =
     "至少需要 " +
     report.minimum_sources_for_available +
@@ -206,7 +242,7 @@ function showRecovery(target, report, donorIds) {
     same_path: "原件一致",
     remapped: "取自其他路径",
     missing: "未找到",
-    different: "版本不符",
+    different: "同名未匹配",
   };
   for (const m of [...report.mapping].sort(rank)) {
     if ($("mapping").childElementCount >= 80) break;
@@ -225,9 +261,11 @@ function showRecovery(target, report, donorIds) {
   $("rescueExport").disabled = false;
   $("coverage").hidden = false;
   $("rescue").classList.add("active-work");
-  $("rescueStatus").textContent = complete
-    ? "已校验全部输入，可找回所有归档文件。"
-    : "已校验全部输入，仍有文件未找回。";
+  $("rescueStatus").textContent = report.entries
+    ? "已按清单逐项查找，原备份完整性未经确认。"
+    : complete
+      ? "已校验全部输入，可找回所有归档文件。"
+      : "已校验全部输入，仍有文件未找回。";
 }
 async function runRecovery(mode = "plan") {
   if (busy) return;
@@ -275,8 +313,13 @@ async function runRecovery(mode = "plan") {
     }
     const target = example?.target || (await readReference(referenceFile));
     const ids = [];
-    const plan = await planRecovery(target, archives, expectedPin(), progressText, (key) =>
-      ids.push(key),
+    const plan = await planRecovery(
+      target,
+      archives,
+      expectedPin(),
+      progressText,
+      (key) => ids.push(key),
+      $("salvageMode").checked,
     );
     showRecovery(target, plan, ids);
     if (!$("rescue").hidden) $("coverage").scrollIntoView({ block: "nearest" });

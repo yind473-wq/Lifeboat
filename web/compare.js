@@ -5,7 +5,7 @@ async function snapshotForCompare(file) {
     if (entries.some((entry) => entry.path === "project.lifeboat"))
       throw Error("请先解压迁移包，再选择里面的 project.lifeboat。");
     throw Error(
-      "这个压缩包缺少救生包清单。请选择“检查与备份”生成的 project.lifeboat，普通源码 ZIP 无法比较。",
+      "这个压缩包缺少救生包清单。请选择“检查与备份”生成的 project.lifeboat，普通源码 ZIP 无法比较。有独立恢复清单时，可在“多包恢复”中启用抢救模式。",
     );
   }
   const v = await verifyBundle(entries);

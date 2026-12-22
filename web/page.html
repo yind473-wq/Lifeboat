@@ -155,8 +155,10 @@
             <input type="file" id="reference">
             <span class="muted" id="referenceName">inventory.json</span>
           </div>
+          <label class="tick"><input id="salvageMode" type="checkbox" aria-describedby="salvageHint" autocomplete="off">抢救模式（普通 ZIP 或受损救生包）</label>
+          <p id="salvageHint" hidden>必须核对单独保存的清单编号。只取内容匹配的完整文件，跳过损坏项。原备份的完整性未经确认。</p>
           <div class="pick">
-            <label class="btn" role="button" for="donors" tabindex="0">添加救生包</label>
+            <label id="donorLabel" class="btn" role="button" for="donors" tabindex="0">添加救生包</label>
             <input type="file" id="donors" multiple>
             <span class="muted" id="donorCount">可分次添加 1 至 8 个 .lifeboat</span>
           </div>
@@ -182,6 +184,7 @@
         <div class="section-top"><h2 id="coverageTitle">恢复结果</h2><span class="tag" id="coverageTag"></span></div>
         <progress id="progress" max="1" value="0" aria-label="可恢复文件比例"></progress>
         <p id="recoverySummary"></p>
+        <p id="salvageSummary" hidden></p>
         <p id="lossSummary"></p>
         <div class="actions">
           <button id="addExample" class="primary" hidden>加入第二份示例备份</button>
@@ -228,7 +231,7 @@
     <h3>备份时保存三样东西</h3>
     <p>保存 project.lifeboat 和 inventory.json。前者包含文件，后者记录应有内容。把 64 位清单编号另存到可信的位置，例如密码管理器。不要只把三者放在一台设备上。</p>
     <h3>在另一台设备上恢复</h3>
-    <p>完整的救生包可直接导入并还原为 ZIP。若只有残缺副本，请用“多包恢复”，选清单和多份救生包，再输入原编号。所有文件都找到后才能生成新的救生包。原件保持不变。</p>
+    <p>完整的救生包可直接导入并还原为 ZIP。若只有残缺副本，请用“多包恢复”，选清单和多份救生包，再输入原编号。所有文件都找到后才能生成新的救生包。原件保持不变。普通 ZIP 或局部损坏的备份可尝试“抢救模式”，需提供清单和单独保存的编号。</p>
     <h3>隐私与安全</h3>
     <p>本页不上传文件或运行导入的代码。备份未加密，自动筛查会有遗漏。归档校验只说明内容一致，仍需自行判断来源、保管清单和审查恢复的代码。关闭页面会清除本次会话。</p>
     <h3>在电脑上独立验证</h3>

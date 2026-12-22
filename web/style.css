@@ -140,7 +140,6 @@ button,
   line-height: 1.45;
   text-align: center;
   transition:
-    background-color 0.14s,
     border-color 0.14s,
     box-shadow 0.14s;
   touch-action: manipulation;
@@ -180,7 +179,7 @@ button:disabled,
 input:disabled + .btn,
 .btn[aria-disabled="true"] {
   background: #eef1f0;
-  color: #66797b;
+  color: #50696f;
   border-color: #dce3e2;
   cursor: not-allowed;
 }

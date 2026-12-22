@@ -211,6 +211,93 @@ def check_recovery(page, work):
     page.keyboard.press("Escape")
     expect(page.locator("#guide")).to_be_hidden()
 
+    check_salvage(page, work, inventory, pin, known, project)
+
+
+def check_salvage(page, work, inventory, pin, known, project):
+    """Ordinary ZIPs and individual CRC failures require an explicit trust boundary."""
+    page.locator('nav a[href="#rescue"]').click()
+    page.locator("#resetRescue").click()
+    page.locator("#reference").set_input_files(inventory)
+    page.locator("#donors").set_input_files(project)
+    run = page.locator("#rescueRun")
+    status = page.locator("#rescueStatus")
+    run.click()
+    expect(status).to_contain_text("抢救模式")
+    page.locator("#salvageMode").check()
+    run.click()
+    expect(status).to_contain_text("必须先输入")
+    page.locator("#expected").fill(pin)
+    run.click()
+    expect(page.locator("#coverageTitle")).to_contain_text("3 / 3")
+    expect(page.locator("#salvageSummary")).to_contain_text("完整性未经确认")
+    page.locator("#expected").fill("b" * 64)
+    expect(page.locator("#coverage")).to_be_hidden()
+    expect(page.locator("#rescueExport")).to_be_disabled()
+    run.click()
+    expect(status).to_contain_text("不一致")
+    page.locator("#donorList button").first.click()
+    broken = work / "corrupt.lifeboat"
+    with zipfile.ZipFile(known) as source, zipfile.ZipFile(broken, "w") as archive:
+        for path in source.namelist():
+            archive.writestr(path, source.read(path))
+    data = bytearray(broken.read_bytes())
+    data[data.index(b"unchanged")] ^= 1
+    broken.write_bytes(data)
+    page.locator("#donors").set_input_files(broken)
+    page.locator("#expected").fill(pin)
+    page.locator("#salvageMode").uncheck()
+    run.click()
+    expect(status).to_contain_text("CRC")
+    page.locator("#salvageMode").check()
+    run.click()
+    expect(page.locator("#coverageTitle")).to_contain_text("2 / 3")
+    expect(page.locator("#salvageSummary")).to_contain_text("无法读取 1 项")
+    expect(page.locator("#rescueDownload")).to_be_hidden()
+    extra = work / "other.zip"
+    with zipfile.ZipFile(extra, "w", zipfile.ZIP_DEFLATED) as source:
+        source.writestr("older/", b"")
+        source.writestr("older/moved.js", b"unchanged")
+        source.writestr("wrong", b"01")
+        source.writestr("junk", b"extra-data")
+    page.locator("#donors").set_input_files(extra)
+    run.click()
+    expect(page.locator("#coverageTitle")).to_contain_text("3 / 3")
+    out = work / "fixed.lifeboat"
+    receipt = work / "salvage.json"
+    download(page, "#rescueDownload", out, "recovered.lifeboat")
+    download(page, "#rescueExport", receipt, "lifeboat-rescue.json")
+    summary = cli(
+        "salvage",
+        inventory,
+        extra,
+        broken,
+        "--expect",
+        pin,
+        "--output",
+        work / "fixed-cli.lifeboat",
+    )
+    assert summary["entries"] == {
+        "matched": 3,
+        "skipped_length": 1,
+        "unreadable": 1,
+        "wrong_content": 1,
+    }
+    assert summary == json.loads(receipt.read_bytes())
+    replay = cli(
+        "replay", inventory, broken, extra, "--expect", pin, "--receipt", receipt, "--result", out
+    )
+    assert replay["plan"] == replay["result"] == "matched"
+    unsafe = work / "unsafe.zip"
+    with zipfile.ZipFile(unsafe, "w") as archive:
+        archive.writestr("../bad", b"unchanged")
+    page.locator("#donors").set_input_files(unsafe)
+    run.click()
+    expect(status).to_contain_text("检查未通过")
+    expect(page.locator("#rescueExport")).to_be_disabled()
+    page.locator("#resetRescue").click()
+    expect(page.locator("#salvageMode")).not_to_be_checked()
+
 
 def check_demo(page, work):
     expect(page.locator("#status")).to_contain_text("等待导入")
