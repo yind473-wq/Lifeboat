@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from pathlib import Path
 
 if __package__:
@@ -92,15 +92,13 @@ def execute(source, image, profile, timeout):
     except OSError as exc:
         return {"status": "blocked", "reason": type(exc).__name__}
     finally:
-        try:
+        with suppress(OSError, subprocess.TimeoutExpired):
             subprocess.run(
                 ["docker", "rm", "-f", name],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=10,
             )
-        except (OSError, subprocess.TimeoutExpired):
-            pass
 
 
 def verify(archive, profile=None, image=None, timeout=120):

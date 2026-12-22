@@ -180,6 +180,17 @@ def _check_directory(stream: BinaryIO) -> int:
         size <= MAX_META and offset + size == end - len(tail) + pos,
         "invalid or oversized ZIP directory",
     )
+    # Do not trust the count in the trailer alone. zipfile enumerates by size.
+    stream.seek(offset)
+    remaining = size
+    for _ in range(count):
+        header = stream.read(46)
+        require(len(header) == 46 and header[:4] == b"PK\x01\x02", "bad central entry")
+        skip = sum(struct.unpack_from("<3H", header, 28))
+        remaining -= 46 + skip
+        require(remaining >= 0, "central directory overrun")
+        stream.seek(skip, os.SEEK_CUR)
+    require(remaining == 0, "unexpected central entries")
     stream.seek(0)
     return count
 
@@ -239,12 +250,20 @@ class Bundle:
 
 
 @contextmanager
-def checked_bundle(path: Path, *, stage: Path | None = None) -> Iterator[Bundle]:
+def checked_bundle(
+    path: Path, *, stage: Path | None = None, budget: list[int] | None = None
+) -> Iterator[Bundle]:
     """Verify all bytes before yielding. Optional staging is *only* for private temp dirs."""
     with regular_file(Path(path), MAX_ARCHIVE) as stream:
+        if budget is not None:
+            budget[0] -= os.fstat(stream.fileno()).st_size
+            require(budget[0] >= 0, "source archive budget exceeded")
         count = _check_directory(stream)
         with zipfile.ZipFile(stream) as archive:
             bundle = Bundle(archive, *_info(archive, count))
+            if budget is not None:
+                budget[1] -= sum(member.size for member in bundle.files)
+                require(budget[1] >= 0, "source payload budget exceeded")
             for member in bundle.files:
                 if stage is None:
                     bundle.copy(member)

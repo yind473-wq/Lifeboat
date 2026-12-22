@@ -42,7 +42,7 @@ class ArchiveTests(unittest.TestCase):
             write_bundle(self.path, data, compression=method)
             original = zipfile.ZipFile.read
 
-            def meta_only(z, name, *args):
+            def meta_only(z, name, *args, original=original):
                 self.assertEqual(name, "lifeboat.json")
                 return original(z, name, *args)
 

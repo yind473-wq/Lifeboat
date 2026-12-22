@@ -1,14 +1,26 @@
 """Lifeboat recovery SDK: reports are versioned JSON-compatible dictionaries."""
-from pathlib import Path
+
 import subprocess
+from pathlib import Path
 
-from .verify import verify as _verify, PROFILES
-from .handoff import check as _check
 from .audit import audit as _audit
+from .handoff import check as _check
+from .output import restore_bundle
+from .recovery import inventory_bundle, rescue
+from .verify import PROFILES
+from .verify import verify as _verify
 
-__version__ = "1.0.0"
-__all__ = ["verify_bundle", "verify_handoff", "audit_repository",
-           "execute_bundle", "__version__"]
+__version__ = "1.1.0.dev0"
+__all__ = [
+    "restore_bundle",
+    "inventory_bundle",
+    "rescue",
+    "verify_bundle",
+    "verify_handoff",
+    "audit_repository",
+    "execute_bundle",
+    "__version__",
+]
 
 
 def verify_bundle(bundle):
@@ -26,10 +38,12 @@ def audit_repository(repo="."):
     try:
         return _audit(Path(repo))
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {"schema": "lifeboat.repository-audit.v1",
-                "audit": {"status": "blocked"},
-                "execution": {"status": "not-run"},
-                "reason": "unable to read committed Git tree"}
+        return {
+            "schema": "lifeboat.repository-audit.v1",
+            "audit": {"status": "blocked"},
+            "execution": {"status": "not-run"},
+            "reason": "unable to read committed Git tree",
+        }
 
 
 def execute_bundle(bundle, *, profile, image, timeout=120):
