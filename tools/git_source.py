@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 if __package__:
     from .archive import CHUNK, require
@@ -29,7 +29,9 @@ TREE_LIMIT = 16 * 1024**2
 
 
 @contextmanager
-def reader(repo: Path, *args: str, stdin=subprocess.DEVNULL) -> Iterator[BinaryIO]:
+def reader(
+    repo: Path, *args: str, stdin: int | IO[bytes] = subprocess.DEVNULL
+) -> Iterator[IO[bytes]]:
     """Bound a streaming subprocess without buffering unbounded Git output."""
     # Do not inherit a different GIT_DIR, object store, index or config parameters.
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
@@ -57,6 +59,8 @@ def reader(repo: Path, *args: str, stdin=subprocess.DEVNULL) -> Iterator[BinaryI
     with subprocess.Popen(
         cmd, env=env, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
     ) as proc:
+        if proc.stdout is None:
+            raise OSError("unavailable Git pipe")
         timer = threading.Timer(TIMEOUT, proc.kill)
         timer.daemon = True
         timer.start()

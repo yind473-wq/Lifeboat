@@ -78,6 +78,8 @@ def minimum_cover(masks, sizes):
             candidate = (len(indices), sum(sizes[i] for i in indices), indices)
             if best is None or candidate < best:
                 best = candidate
+    if best is None:
+        raise ValueError("no source selection")
     return best[2]
 
 
@@ -165,7 +167,8 @@ def publish_plan(output: Path, target: Inventory, plan: Plan, verified: dict[str
 
     def copy(member, sink):
         choice = by_path[member.path]
-        require(choice.member is not None and choice.member.key == member.key, "invalid source")
+        if choice.member is None or choice.source is None or choice.member.key != member.key:
+            raise ValueError("invalid source")
         verified[choice.source].copy(choice.member, sink)
 
     publish_bundle(output, target, copy)

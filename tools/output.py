@@ -9,13 +9,13 @@ import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 from .archive import CHUNK, INVALID, MAX_ARCHIVE, MAX_META, Member, checked_bundle, require
 from .inventory import Inventory, canonical
 from .report import base, blocked
 
-Copy = Callable[[Member, BinaryIO], None]
+Copy = Callable[[Member, IO[bytes]], None]
 
 
 @contextmanager

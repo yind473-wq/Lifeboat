@@ -95,8 +95,11 @@ class Contract:
             paths = []
             for name in impacted[:16]:
                 chain = [name]
-                while parent[chain[-1]] is not None and len(chain) < 64:
-                    chain.append(parent[chain[-1]])
+                while len(chain) < 64:
+                    step = parent[chain[-1]]
+                    if step is None:
+                        break
+                    chain.append(step)
                 paths.append({"chain": chain, "truncated": parent[chain[-1]] is not None})
             report.update(unavailable_paths=sorted(unavailable), witnesses=paths)
         return report

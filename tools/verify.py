@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from contextlib import nullcontext, suppress
+from contextlib import ExitStack, suppress
 from pathlib import Path
 
 if __package__:
@@ -109,14 +109,15 @@ def verify(archive, profile=None, image=None, timeout=120):
         "authenticity": "not-established",
     }
     try:
-        with tempfile.TemporaryDirectory(prefix="lifeboat-") if profile else nullcontext() as temp:
+        with ExitStack() as stack:
             source = None
             if profile:
+                temp = stack.enter_context(tempfile.TemporaryDirectory(prefix="lifeboat-"))
                 source = Path(temp) / "project"
                 source.mkdir(mode=0o755)
             info = inspect_bundle(Path(archive), source)
             report["integrity"] = {"status": "passed", **info}
-            if profile:
+            if profile and source is not None:
                 report["execution"] = {"profile": profile, "image": image, "status": "blocked"}
                 if profile == "python-compile" and not any(source.rglob("*.py")):
                     report["execution"]["reason"] = "no Python source files"

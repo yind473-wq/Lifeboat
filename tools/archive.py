@@ -20,7 +20,7 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO, BinaryIO
 
 MAX_ARCHIVE = 160 * 1024**2
 MAX_CONTENT = 150 * 1024**2
@@ -66,12 +66,11 @@ def parse_json(data: bytes):
     )
 
 
-def safe_path(path: str) -> str:
+def safe_path(path: object) -> str:
+    if not isinstance(path, str):
+        raise ValueError("invalid path")
     require(
-        isinstance(path, str)
-        and path
-        and len(path.encode()) <= 4096
-        and not path.startswith("\ufeff"),
+        path and len(path.encode()) <= 4096 and not path.startswith("\ufeff"),
         "invalid path",
     )
     require(not re.search(r"[\\:\x00-\x1f]", path), "unsafe path")
@@ -99,6 +98,8 @@ def check_paths(paths: Iterable[str]) -> None:
             else:
                 children = None if last else {}
                 directory[key] = part, children
+            if children is None:
+                break
             directory = children
 
 
@@ -133,10 +134,10 @@ class Member:
         require(isinstance(row, dict), "invalid manifest row")
         path = safe_path(row.get("path"))
         size, digest = row.get("bytes"), row.get("sha256")
-        require(type(size) is int and 0 <= size <= MAX_CONTENT, "invalid file size")
-        require(
-            isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), "invalid file digest"
-        )
+        if type(size) is not int or not 0 <= size <= MAX_CONTENT:
+            raise ValueError("invalid file size")
+        if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
+            raise ValueError("invalid file digest")
         return cls(path, size, digest)
 
     @property
@@ -147,8 +148,9 @@ class Member:
         return {"path": self.path, "bytes": self.size, "sha256": self.digest}
 
 
-def validate_members(rows: list) -> tuple[Member, ...]:
-    require(isinstance(rows, list) and len(rows) <= MAX_FILES, "invalid file list")
+def validate_members(rows: object) -> tuple[Member, ...]:
+    if not isinstance(rows, list) or len(rows) > MAX_FILES:
+        raise ValueError("invalid file list")
     files = tuple(Member.parse(row) for row in rows)
     require(sum(f.size for f in files) <= MAX_CONTENT, "content too large")
     check_paths("project/" + f.path for f in files)
@@ -255,7 +257,8 @@ def _info(archive, names) -> tuple[tuple[Member, ...], list, bool]:
     )
     require("name" not in manifest or isinstance(manifest["name"], str), "invalid name")
     omitted = manifest.get("omitted")
-    require(isinstance(omitted, list), "invalid omissions")
+    if not isinstance(omitted, list):
+        raise ValueError("invalid omissions")
     files = validate_members(manifest.get("files"))
     require(len(names) == len(files) + 1, "undeclared or missing payload")
     for f in files:
@@ -285,7 +288,7 @@ class FileSource:
     archive: zipfile.ZipFile
     prefix: str
 
-    def copy(self, member: Member, sink: BinaryIO | None = None) -> None:
+    def copy(self, member: Member, sink: IO[bytes] | None = None) -> None:
         digest = hash_entry(self.archive, self.prefix + member.path, member.size, sink)
         require(digest == member.digest, "SHA-256 or size mismatch")
 
