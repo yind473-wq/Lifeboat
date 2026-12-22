@@ -33,6 +33,45 @@ class ProtocolTests(unittest.TestCase):
         modules = {file.stem for file in Path(tools.__file__).parent.glob("*.py")}
         self.assertFalse(modules.intersection(tools.__all__))
 
+    def test_public_type_stub_matches_runtime_parameters_and_defaults(self):
+        import ast
+        import inspect
+
+        import tools
+
+        tree = ast.parse(Path(tools.__file__).with_suffix(".pyi").read_text(encoding="utf-8"))
+        stubs = {node.name: node.args for node in tree.body if isinstance(node, ast.FunctionDef)}
+        exports = {name for name in tools.__all__ if callable(getattr(tools, name))}
+        self.assertEqual(set(stubs), exports)
+        for name in sorted(exports):
+            api = inspect.signature(getattr(tools, name))
+            stub = stubs[name]
+            self.assertEqual(
+                list(api.parameters), [arg.arg for arg in [*stub.args, *stub.kwonlyargs]]
+            )
+            self.assertEqual(
+                [p.name for p in api.parameters.values() if p.kind == p.KEYWORD_ONLY],
+                [arg.arg for arg in stub.kwonlyargs],
+            )
+            defaults = dict(
+                zip(
+                    [a.arg for a in stub.args[len(stub.args) - len(stub.defaults) :]],
+                    map(ast.literal_eval, stub.defaults),
+                    strict=True,
+                )
+            )
+            defaults.update(
+                {
+                    a.arg: ast.literal_eval(d)
+                    for a, d in zip(stub.kwonlyargs, stub.kw_defaults, strict=True)
+                    if d is not None
+                }
+            )
+            self.assertEqual(
+                defaults,
+                {p.name: p.default for p in api.parameters.values() if p.default != p.empty},
+            )
+
     def test_schema_resources_and_cli(self):
         for name in SCHEMAS:
             with contextlib.redirect_stdout(io.StringIO()) as out:
