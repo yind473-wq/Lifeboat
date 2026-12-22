@@ -13,11 +13,13 @@ from .replay import replay_recovery
 from .salvage_zip import salvage
 from .verify import PROFILES
 from .verify import verify as _verify
+from .vite import vite_contract
 
 __version__ = "1.1.0.dev0"
 __all__ = [
     "snapshot_repository",
     "drill_repository",
+    "vite_contract",
     "inventory_repository",
     "restore_bundle",
     "inventory_bundle",

@@ -17,6 +17,7 @@ from . import (
     snapshot_repository,
     verify_bundle,
     verify_handoff,
+    vite_contract,
 )
 from .verify import PROFILES
 
@@ -46,6 +47,12 @@ def main(argv=None):
         "--fail-on-omissions", action="store_true", help="require no excluded Git paths"
     )
     drill.add_argument("--details", action="store_true", help="include private paths and witnesses")
+    contract = sub.add_parser("contract", help="convert existing build metadata to required paths")
+    contract.add_argument("--vite", required=True, help="existing .vite/manifest.json")
+    contract.add_argument(
+        "--prefix", default="", help="relative output directory inside the Git tree"
+    )
+    contract.add_argument("--output", required=True, help="new contract JSON")
     r = sub.add_parser("rescue", help="plan exact recovery from 1–8 verified backups")
     r.add_argument("inventory", help="independent reference inventory JSON")
     r.add_argument("bundles", nargs="+", help="one or more .lifeboat bundles")
@@ -108,6 +115,9 @@ def main(argv=None):
             details=args.details,
         )
         success = report["status"] == "passed"
+    elif args.command == "contract":
+        report = vite_contract(args.vite, prefix=args.prefix, output=args.output)
+        success = report["status"] == "saved"
     elif args.command == "rescue":
         report = rescue(
             args.inventory,
