@@ -6,9 +6,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from .archive import INVALID, MAX_FILES, parse_json, read_small, require, safe_path
+from .atomic_file import new_file
 from .contract import MAX_CONTRACT, MAX_EDGES, SCHEMA, Contract, traverse
 from .inventory import canonical
-from .output import new_file
 from .report import base, blocked
 
 

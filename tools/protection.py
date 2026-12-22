@@ -12,8 +12,9 @@ from collections import Counter
 from pathlib import Path
 
 from .archive import INVALID, Member, checked_bundle, require
+from .atomic_file import new_file
 from .inventory import Inventory
-from .output import build_zip, new_file, stored_size
+from .output import build_zip, stored_size
 from .recovery import MAX_DONORS, Plan, open_donors, solve
 from .report import base, blocked
 

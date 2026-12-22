@@ -138,7 +138,7 @@ def child(root: Path, mode: str):
             link(src, dst)
         os.kill(os.getpid(), signal.SIGKILL)
 
-    with patch("tools.output.os.link", side_effect=interrupt):
+    with patch("tools.atomic_file.os.link", side_effect=interrupt):
         publish(root)
     raise AssertionError("crash injection not reached")
 

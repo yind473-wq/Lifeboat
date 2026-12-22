@@ -3,20 +3,23 @@
 
 import argparse
 import json
-import re
 import subprocess
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
 if __package__:
-    from .git_source import git
+    from .archive import parse_json
+    from .atomic_file import new_file
+    from .git_source import blobs, tree
     from .retention import sensitive_name
 else:
     # Isolated script mode (-I) omits even the script's own directory.
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from git_source import git
+    from archive import parse_json
+    from atomic_file import new_file
+    from git_source import blobs, tree
     from retention import sensitive_name
 
 MAX_ENTRIES = 50000
@@ -32,15 +35,6 @@ LOCKS = {
 INFO = {"large-tracked-file", "root-readme-not-found", "lfs-configuration-present"}
 
 
-def unique(pairs):
-    result = {}
-    for k, v in pairs:
-        if k in result:
-            raise ValueError("duplicate JSON key")
-        result[k] = v
-    return result
-
-
 def ancestors(path):
     p = PurePosixPath(path).parent
     while True:
@@ -50,76 +44,75 @@ def ancestors(path):
         p = p.parent
 
 
+def inspect_manifest(path, raw, regular, issues):
+    try:
+        data = parse_json(raw)
+        if not isinstance(data, dict):
+            raise ValueError("manifest not object")
+    except (ValueError, RecursionError):
+        issues["manifest-unreadable"] += 1
+        return
+    managers = set()
+    for parent in ancestors(path):
+        managers = {manager for lock, manager in LOCKS.items() if str(parent / lock) in regular}
+        if managers:
+            break
+    declared = data.get("packageManager")
+    expected = declared.split("@", 1)[0] if isinstance(declared, str) else None
+    if "packageManager" in data and expected not in LOCKS.values():
+        issues["node-manager-unsupported"] += 1
+    if not managers:
+        issues["node-lockfile-missing"] += 1
+    elif len(managers) > 1:
+        issues["node-lockfile-conflict"] += 1
+    elif expected in LOCKS.values() and expected not in managers:
+        issues["node-manager-mismatch"] += 1
+
+
 def audit(repo):
-    commit = git(repo, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
-        raise ValueError("invalid commit ID")
-    records = git(repo, "ls-tree", "-r", "-l", "-z", "--full-tree", commit).split(b"\0")
-    if len(records) - 1 > MAX_ENTRIES:
-        raise ValueError("too many tracked entries")
+    repo = Path(repo)
+    commit, entries = tree(repo, MAX_ENTRIES)
     issues, counts, regular = Counter(), Counter(), {}
-    for record in records:
-        if not record:
-            continue
-        header, name = record.split(b"\t", 1)
-        mode, typ, oid, size = header.split()
-        path = name.decode("utf-8", errors="surrogateescape")
+    for entry in entries:
+        path = entry.path
         counts["tracked_entries"] += 1
         if sensitive_name(path):
             issues["possible-sensitive-filename"] += 1
-        if mode == b"160000":
+        if entry.mode == "160000":
             issues["submodule-external-content"] += 1
             continue
-        if mode == b"120000":
+        if entry.mode == "120000":
             issues["symlink-not-portable"] += 1
             continue
-        if typ != b"blob":
-            continue
-        length = int(size)
         counts["regular_files"] += 1
-        counts["tracked_bytes"] += length
-        if length >= 50 * 1024 * 1024:
+        counts["tracked_bytes"] += entry.size
+        if entry.size >= 50 * 1024 * 1024:
             issues["large-tracked-file"] += 1
-        regular[path] = (oid.decode("ascii"), length)
+        regular[path] = entry
     if "README.md" not in regular and "README" not in regular:
         issues["root-readme-not-found"] += 1
-    if ".gitattributes" in regular:
-        oid, size = regular[".gitattributes"]
-        if size <= MAX_MANIFEST and b"filter=lfs" in git(repo, "cat-file", "blob", oid):
-            issues["lfs-configuration-present"] += 1
-    manifests = sorted(p for p in regular if PurePosixPath(p).name == "package.json")
+    manifests = [p for p in regular if PurePosixPath(p).name == "package.json"]
     counts["node_manifests"] = len(manifests)
     if len(manifests) > 500:
         raise ValueError("too many package manifests")
+    # Read only bounded metadata in one subprocess, independent of project count.
+    metadata = []
+    if ".gitattributes" in regular and regular[".gitattributes"].size <= MAX_MANIFEST:
+        metadata.append(regular[".gitattributes"])
     for p in manifests:
-        oid, size = regular[p]
-        if size > MAX_MANIFEST:
+        if regular[p].size > MAX_MANIFEST:
             issues["manifest-unreadable"] += 1
-            continue
-        try:
-            data = json.loads(
-                git(repo, "cat-file", "blob", oid).decode("utf-8"), object_pairs_hook=unique
-            )
-            if not isinstance(data, dict):
-                raise ValueError("manifest not object")
-        except (ValueError, UnicodeError, RecursionError):
-            issues["manifest-unreadable"] += 1
-            continue
-        managers = set()
-        for parent in ancestors(p):
-            managers = {manager for lock, manager in LOCKS.items() if str(parent / lock) in regular}
-            if managers:
-                break
-        declared = data.get("packageManager")
-        expected = declared.split("@", 1)[0] if isinstance(declared, str) else None
-        if declared is not None and expected not in LOCKS.values():
-            issues["node-manager-unsupported"] += 1
-        if not managers:
-            issues["node-lockfile-missing"] += 1
-        elif len(managers) > 1:
-            issues["node-lockfile-conflict"] += 1
-        elif expected in LOCKS.values() and expected not in managers:
-            issues["node-manager-mismatch"] += 1
+        else:
+            metadata.append(regular[p])
+    if metadata:
+        with blobs(repo, metadata) as batch:
+            for entry in metadata:
+                raw = b"".join(batch.chunks(entry))
+                if entry.path == ".gitattributes":
+                    if b"filter=lfs" in raw:
+                        issues["lfs-configuration-present"] += 1
+                    continue
+                inspect_manifest(entry.path, raw, regular, issues)
     rows = [
         {"code": code, "count": count, "severity": "info" if code in INFO else "warning"}
         for code, count in sorted(issues.items())
@@ -161,7 +154,11 @@ def main():
         }
     data = json.dumps(result, indent=2, ensure_ascii=True) + "\n"
     if a.output:
-        a.output.write_text(data, encoding="utf-8")
+        try:
+            with new_file(a.output) as staged:
+                staged.write_bytes(data.encode("utf-8"))
+        except OSError:
+            p.exit(1, "cannot create report, choose a new path in a writable directory\n")
     else:
         print(data, end="")
     state = result["audit"]["status"]

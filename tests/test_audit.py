@@ -1,8 +1,10 @@
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.audit import audit
 
@@ -83,6 +85,53 @@ class AuditTests(unittest.TestCase):
         self.write("package.json", '{"x":1,"x":2}')
         self.commit()
         self.assertIn("manifest-unreadable", self.codes())
+
+    def test_strict_manifest_types_and_limits(self):
+        self.write("apps/1/package.json", '{"x":NaN}')
+        self.write("apps/2/package.json", '{"packageManager":null}')
+        self.write("apps/3/package.json", "{}" + " " * (512 * 1024))
+        self.commit()
+        codes = self.codes()
+        self.assertEqual(codes["manifest-unreadable"], 2)
+        self.assertEqual(codes["node-manager-unsupported"], 1)
+
+    def test_audit_batches_manifest_reads(self):
+        for i in range(18):
+            self.write(f"packages/lib-{i}/package.json", "{}")
+        self.write("package-lock.json", "{}")
+        self.write(".gitattributes", "*.png filter=lfs")
+        self.commit()
+        with patch("tools.git_source.subprocess.Popen", wraps=subprocess.Popen) as calls:
+            report = audit(self.repo)
+        self.assertEqual(report["counts"]["node_manifests"], 18)
+        self.assertEqual(report["audit"]["status"], "clear")
+        self.assertEqual(sum("cat-file" in c.args[0] for c in calls.call_args_list), 1)
+        self.assertLessEqual(calls.call_count, 4)
+        with self.assertRaises(ValueError):
+            audit(self.repo / "packages")
+
+    def test_legacy_report_does_not_replace_a_file(self):
+        self.write("README.md", "fixture")
+        self.commit()
+        script = Path(__file__).resolve().parents[1] / "tools" / "audit.py"
+        report = self.repo / "private-report.json"
+        args = [
+            sys.executable,
+            "-I",
+            str(script),
+            "--repo",
+            str(self.repo),
+            "--output",
+            str(report),
+        ]
+        subprocess.run(args, check=True, capture_output=True)
+        first = json.loads(report.read_bytes())
+        self.assertEqual(first["audit"]["status"], "clear")
+        report.write_bytes(b"keep this")
+        second = subprocess.run(args, capture_output=True)
+        self.assertEqual(second.returncode, 1)
+        self.assertEqual(report.read_bytes(), b"keep this")
+        self.assertNotIn(str(report).encode(), second.stderr)
 
     def test_committed_only(self):
         self.write("package.json", "{}")

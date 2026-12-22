@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .archive import INVALID, MAX_CONTENT, MAX_FILES, Member, check_paths, checked_bundle, require
+from .atomic_file import new_file
 from .git_source import Batch, Entry, blobs, tree
 from .inventory import Inventory, Omission
-from .output import build_zip, new_file, write_inventory
+from .output import build_zip, write_inventory
 from .report import base, blocked
 from .retention import OVERLAP, SIGNALS, sensitive_name
 

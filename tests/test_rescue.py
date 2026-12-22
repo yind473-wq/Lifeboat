@@ -17,9 +17,9 @@ from test_archive import write_bundle
 
 from tools import inventory_bundle, rescue, verify_bundle
 from tools.archive import Bundle
+from tools.atomic_file import new_file
 from tools.cli import main
 from tools.inventory import Inventory
-from tools.output import new_file
 from tools.recovery import minimum_cover
 
 
@@ -209,7 +209,7 @@ class RescueTests(unittest.TestCase):
         with patch.object(Bundle, "copy", faulty_copy):
             self.assertEqual(self.run_repair(self.known)["stage"], "write-bundle")
         for name, exc in [("os.link", PermissionError()), ("os.fsync", OSError(28, "disk full"))]:
-            with patch("tools.output." + name, side_effect=exc):
+            with patch("tools.atomic_file." + name, side_effect=exc):
                 self.assertEqual(self.run_repair(self.known)["status"], "blocked")
         with self.assertRaises(KeyboardInterrupt), new_file(self.destination) as staged:
             staged.write_bytes(b"partial")
