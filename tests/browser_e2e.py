@@ -185,6 +185,8 @@ def check_recovery(page, work):
     download(page, "#rescueExport", evidence, "lifeboat-rescue.json")
     summary = cli("rescue", inventory, b, a, "--expect", pin, "--output", work / "cli.lifeboat")
     assert json.loads(evidence.read_bytes()) == summary
+    replay = cli("replay", inventory, a, b, "--expect", pin, "--receipt", evidence, "--result", out)
+    assert replay["plan"] == replay["result"] == "matched"
     assert b"name.md" not in evidence.read_bytes()
     page.locator("#donorList button").first.click()
     expect(page.locator("#coverage")).to_be_hidden()

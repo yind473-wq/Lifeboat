@@ -10,6 +10,7 @@ from . import (
     execute_bundle,
     inventory_bundle,
     inventory_repository,
+    replay_recovery,
     rescue,
     restore_bundle,
     salvage,
@@ -63,6 +64,12 @@ def main(argv=None):
     salvage_parser.add_argument(
         "--details", action="store_true", help="include private path mappings"
     )
+    replay = sub.add_parser("replay", help="recompute a recovery receipt and verify the output")
+    replay.add_argument("inventory")
+    replay.add_argument("sources", nargs="+", help="original inputs to the recovery")
+    replay.add_argument("--expect", required=True, help="trusted reference inventory ID")
+    replay.add_argument("--receipt", required=True, help="completed rescue or salvage JSON")
+    replay.add_argument("--result", required=True, help="recovered .lifeboat")
     z = sub.add_parser("restore", help="restore retained files to a new ordinary ZIP")
     z.add_argument("bundle")
     z.add_argument("--expect", required=True, help="trusted inventory ID")
@@ -119,6 +126,11 @@ def main(argv=None):
             details=args.details,
         )
         success = report["status"] in ("ready", "recovered")
+    elif args.command == "replay":
+        report = replay_recovery(
+            args.receipt, args.inventory, args.sources, expect=args.expect, result=args.result
+        )
+        success = report["status"] == "passed"
     elif args.command == "restore":
         report = restore_bundle(args.bundle, output=args.output, expect=args.expect)
         success = report["status"] == "restored"

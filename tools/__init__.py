@@ -9,6 +9,7 @@ from .drill import drill_repository
 from .handoff import check as _check
 from .output import restore_bundle
 from .recovery import inventory_bundle, rescue
+from .replay import replay_recovery
 from .salvage import salvage
 from .verify import PROFILES
 from .verify import verify as _verify
@@ -22,6 +23,7 @@ __all__ = [
     "inventory_bundle",
     "rescue",
     "salvage",
+    "replay_recovery",
     "verify_bundle",
     "verify_handoff",
     "audit_repository",
