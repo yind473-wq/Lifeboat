@@ -11,7 +11,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
-from .archive import INVALID, Bundle, Member, checked_bundle, require
+from .archive import INVALID, FileSource, Member, ReadBudget, checked_bundle, require
 from .inventory import Inventory, fingerprint
 from .output import publish_bundle, write_inventory
 from .report import base, blocked
@@ -81,13 +81,24 @@ def minimum_cover(masks, sizes):
     return best[2]
 
 
-def solve(target: Inventory, donors: list[Inventory]) -> Plan:
+@dataclass(frozen=True)
+class Catalog:
+    """Only independently matched source rows. Empty is a valid salvage result."""
+
+    files: tuple[Member, ...]
+
+    @property
+    def files_id(self):
+        return fingerprint(["lifeboat.files.v1", [[f.path, f.size, f.digest] for f in self.files]])
+
+
+def solve(target: Inventory, donors: list[Inventory] | list[Catalog], *, observed=()) -> Plan:
     require(1 <= len(donors) <= MAX_DONORS, "invalid source count")
     unique = {inv.files_id: inv.files for inv in donors}
     ids = sorted(unique)
     indices = []
     masks = Counter()
-    paths = set()
+    paths = set(observed)
     sizes = []
     for i, key in enumerate(ids):
         by_path, by_content = {}, {}
@@ -149,7 +160,7 @@ def solve(target: Inventory, donors: list[Inventory]) -> Plan:
     return Plan(summary, tuple(choices))
 
 
-def _publish(output: Path, target: Inventory, plan: Plan, verified: dict[str, Bundle]):
+def publish_plan(output: Path, target: Inventory, plan: Plan, verified: dict[str, FileSource]):
     by_path = {c.target.path: c for c in plan.choices}
 
     def copy(member, sink):
@@ -177,7 +188,7 @@ def rescue(inventory, bundles, *, expect=None, output=None, details=False) -> di
         )
         donors, verified = [], {}
         with ExitStack() as stack:
-            budget = [MAX_INPUT, MAX_PAYLOAD]
+            budget = ReadBudget(MAX_INPUT, MAX_PAYLOAD)
             for path in bundles:
                 source = stack.enter_context(checked_bundle(Path(path), budget=budget))
                 inventory = Inventory.from_bundle(source)
@@ -189,7 +200,7 @@ def rescue(inventory, bundles, *, expect=None, output=None, details=False) -> di
             report["pin_checked"] = expect is not None
             if output is not None and report["status"] == "ready":
                 stage = "write-bundle"
-                _publish(Path(output), target, plan, verified)
+                publish_plan(Path(output), target, plan, verified)
                 report.update(status="recovered", readback="passed")
             return report
     except INVALID as exc:

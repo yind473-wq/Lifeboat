@@ -12,6 +12,7 @@ from . import (
     inventory_repository,
     rescue,
     restore_bundle,
+    salvage,
     snapshot_repository,
     verify_bundle,
     verify_handoff,
@@ -50,6 +51,18 @@ def main(argv=None):
     r.add_argument("--expect", help="trusted inventory ID, required to write")
     r.add_argument("--output", help="create a new .lifeboat after full readback (default dry run)")
     r.add_argument("--details", action="store_true", help="include private path mappings")
+    salvage_parser = sub.add_parser(
+        "salvage", help="match whole files in damaged backups or ordinary ZIPs"
+    )
+    salvage_parser.add_argument("inventory")
+    salvage_parser.add_argument(
+        "archives", nargs="+", help="1–8 readable ZIPs with intact directories"
+    )
+    salvage_parser.add_argument("--expect", required=True, help="separately retained inventory ID")
+    salvage_parser.add_argument("--output", help="new complete .lifeboat only (default dry run)")
+    salvage_parser.add_argument(
+        "--details", action="store_true", help="include private path mappings"
+    )
     z = sub.add_parser("restore", help="restore retained files to a new ordinary ZIP")
     z.add_argument("bundle")
     z.add_argument("--expect", required=True, help="trusted inventory ID")
@@ -92,6 +105,15 @@ def main(argv=None):
         report = rescue(
             args.inventory,
             args.bundles,
+            expect=args.expect,
+            output=args.output,
+            details=args.details,
+        )
+        success = report["status"] in ("ready", "recovered")
+    elif args.command == "salvage":
+        report = salvage(
+            args.inventory,
+            args.archives,
             expect=args.expect,
             output=args.output,
             details=args.details,

@@ -195,20 +195,57 @@ def _check_directory(stream: BinaryIO) -> int:
     return count
 
 
-def _info(archive: zipfile.ZipFile, count: int) -> tuple[tuple[Member, ...], list, bool]:
+def _directory(archive, count, *, allow_directories):
+    """Validate entry types, encoding, flags and names before inspecting payloads."""
     infos = archive.infolist()
     require(len(infos) == count, "invalid ZIP entry count")
     names = {}
+    directories = set()
     for info in infos:
-        name = safe_path(info.orig_filename)
-        require(name not in names and info.filename == name, "duplicate or ambiguous name")
+        name = info.orig_filename
+        require(info.filename == name, "ambiguous name")
+        path = safe_path(name[:-1] if info.is_dir() else name)
+        require(path not in names and path not in directories, "duplicate entry")
         require(name.isascii() or info.flag_bits & 0x800, "non-UTF-8 ZIP name")
         mode = stat.S_IFMT(info.external_attr >> 16)
-        require(not info.is_dir() and mode in (0, stat.S_IFREG), "non-regular entry")
         require(not info.flag_bits & 1 and info.compress_type in (0, 8), "unsupported ZIP entry")
         if info.compress_type == zipfile.ZIP_STORED:
             require(info.compress_size == info.file_size, "invalid stored file length")
+        if info.is_dir():
+            require(
+                allow_directories and mode in (0, stat.S_IFDIR) and info.file_size == 0,
+                "invalid directory",
+            )
+            directories.add(path)
+            continue
+        require(mode in (0, stat.S_IFREG), "non-regular entry")
         names[name] = info
+    return names
+
+
+@dataclass
+class ReadBudget:
+    compressed: int
+    expanded: int
+
+    def consume(self, size):
+        self.expanded -= size
+        require(self.expanded >= 0, "source payload budget exceeded")
+
+
+@contextmanager
+def checked_directory(path, budget: ReadBudget | None, *, allow_directories=False):
+    """Validate the ZIP envelope. This alone does not verify any file contents."""
+    with regular_file(Path(path), MAX_ARCHIVE) as stream:
+        if budget is not None:
+            budget.compressed -= os.fstat(stream.fileno()).st_size
+            require(budget.compressed >= 0, "source archive budget exceeded")
+        count = _check_directory(stream)
+        with zipfile.ZipFile(stream) as archive:
+            yield archive, _directory(archive, count, allow_directories=allow_directories)
+
+
+def _info(archive, names) -> tuple[tuple[Member, ...], list, bool]:
     require("lifeboat.json" in names, "manifest missing")
     require(names["lifeboat.json"].file_size <= MAX_META, "manifest too large")
     manifest = parse_json(archive.read("lifeboat.json"))
@@ -227,50 +264,57 @@ def _info(archive: zipfile.ZipFile, count: int) -> tuple[tuple[Member, ...], lis
     return files, omitted, manifest.get("sensitiveFilesIncluded") is not False
 
 
+def hash_entry(archive, name: str, length: int, sink=None) -> str:
+    digest = hashlib.sha256()
+    size = 0
+    with archive.open(name) as source:
+        while block := source.read(CHUNK):
+            size += len(block)
+            require(size <= length, "file size exceeded")
+            digest.update(block)
+            if sink is not None:
+                sink.write(block)
+    require(size == length, "file size mismatch")
+    return digest.hexdigest()
+
+
 @dataclass
-class Bundle:
-    """Valid only within the checked_bundle context."""
+class FileSource:
+    """Open handle scoped to an ExitStack. Never trust a previous read on copy."""
 
     archive: zipfile.ZipFile
+    prefix: str
+
+    def copy(self, member: Member, sink: BinaryIO | None = None) -> None:
+        digest = hash_entry(self.archive, self.prefix + member.path, member.size, sink)
+        require(digest == member.digest, "SHA-256 or size mismatch")
+
+
+@dataclass
+class Bundle(FileSource):
+    """Valid only within the checked_bundle context."""
+
     files: tuple[Member, ...]
     omitted: list
     private: bool
 
-    def copy(self, member: Member, sink: BinaryIO | None = None) -> None:
-        digest = hashlib.sha256()
-        size = 0
-        with self.archive.open("project/" + member.path) as source:
-            while block := source.read(CHUNK):
-                size += len(block)
-                require(size <= member.size, "file size exceeded")
-                digest.update(block)
-                if sink is not None:
-                    sink.write(block)
-        require((size, digest.hexdigest()) == member.key, "SHA-256 or size mismatch")
-
 
 @contextmanager
 def checked_bundle(
-    path: Path, *, stage: Path | None = None, budget: list[int] | None = None
+    path: Path, *, stage: Path | None = None, budget: ReadBudget | None = None
 ) -> Iterator[Bundle]:
     """Verify all bytes before yielding. Optional staging is *only* for private temp dirs."""
-    with regular_file(Path(path), MAX_ARCHIVE) as stream:
+    with checked_directory(path, budget) as (archive, names):
+        bundle = Bundle(archive, "project/", *_info(archive, names))
         if budget is not None:
-            budget[0] -= os.fstat(stream.fileno()).st_size
-            require(budget[0] >= 0, "source archive budget exceeded")
-        count = _check_directory(stream)
-        with zipfile.ZipFile(stream) as archive:
-            bundle = Bundle(archive, *_info(archive, count))
-            if budget is not None:
-                budget[1] -= sum(member.size for member in bundle.files)
-                require(budget[1] >= 0, "source payload budget exceeded")
-            for member in bundle.files:
-                if stage is None:
-                    bundle.copy(member)
-                else:
-                    target = stage / member.path
-                    target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
-                    with target.open("xb") as sink:
-                        bundle.copy(member, sink)
-                    target.chmod(0o644)
-            yield bundle
+            budget.consume(sum(member.size for member in bundle.files))
+        for member in bundle.files:
+            if stage is None:
+                bundle.copy(member)
+            else:
+                target = stage / member.path
+                target.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+                with target.open("xb") as sink:
+                    bundle.copy(member, sink)
+                target.chmod(0o644)
+        yield bundle
