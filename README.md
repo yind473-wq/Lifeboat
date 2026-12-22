@@ -4,15 +4,18 @@ Save the files behind an AI-generated preview while you still have access. Lifeb
 
 在 AI 项目预览失效前，先把源码保存到本地。用项目救生舱检查缺失资源、打包备份，再重新导入，核对文件是否完好。
 
-**[Download offline ZIP / 下载离线包](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0/Lifeboat-v1.0.0-offline.zip)** · **[Get index.html / 获取单文件](https://github.com/yind473-wq/Lifeboat/blob/main/index.html)** · **[Quick start / 快速入门](QUICKSTART.md)** · [Security](SECURITY.md) · [Bundle format](FORMAT.md)
+**[Download v1.0.0 offline ZIP / 下载离线包](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0/Lifeboat-v1.0.0-offline.zip)** · [Single HTML / 单文件](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0/index.html) · [Release notes / 发布说明](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0) · [SHA-256](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0/SHA256SUMS.txt)
 
 ### Try it without your own files / 用示例体验恢复流程
 
-1. Download and extract the offline ZIP above. Open `index.html` in a desktop browser. No install or account required.
-2. Click **试用示例** (Try demo). The sample references a missing image, `assets/missing.png`. Look for it in section **03**.
-3. In **06**, click **生成 .lifeboat 救生包**. Reopen the downloaded `project.lifeboat` with **选择文件 / ZIP** in **01**. All four files pass verification. The missing image warning remains because the image was never in the project.
+1. Extract the offline ZIP and open `Lifeboat-v1.0.0/index.html` in a desktop browser. If you chose the single HTML download, open it directly. The interface is in Chinese.
+2. Click **试用示例** (Try demo). In **03**, look for the missing image `assets/missing.png`.
+3. In **06**, click **生成 .lifeboat 救生包**. Select the downloaded `project.lifeboat` with **选择文件 / ZIP** in **01**. All four files pass verification. The missing image warning remains because the image was never in the project.
+4. In **06**, click **恢复为普通 ZIP** to get `restored-project.zip`. Inspect its four files without running them.
 
-下载并解压上方离线包，双击打开其中的 `index.html`。点「试用示例」，查看第 03 节的缺图提示。到第 06 节生成救生包，再从第 01 节导入，核对 4 个文件。想取回源码，点「恢复为普通 ZIP」。
+解压离线包，用电脑浏览器打开文件夹里的 `index.html`。如果下载了单文件，直接打开即可。点「试用示例」，在第 03 节查看缺图提示。到第 06 节生成救生包，再从第 01 节导入刚下载的 `project.lifeboat`。核对 4 个文件后，点「恢复为普通 ZIP」取回源码。
+
+[Quick start / 快速入门](QUICKSTART.md) · [Security](SECURITY.md) · [Bundle format](FORMAT.md) · [Optional Python CLI](SDK.md)
 
 **Before you rely on a backup**, keep the originals and verify a restored copy. Real iPhone Safari testing, external user testing and independent security review remain open. See [release status](RELEASE.md).
 
@@ -58,9 +61,11 @@ Profiles: `python-compile`, `python-test`, `node-build`, `node-test`. Run on a p
 Local verifier tests: `python -m unittest discover -s tests -p 'test_*.py'`. The CI Docker smoke job uses synthetic pass/fail fixtures. The v0.4 GitHub Actions run 49972504994 passed the real Docker smoke tests on synthetic fixtures; this does not establish that arbitrary imported projects can run. The web UI never executes project code.
 
 ## v0.5 preview: cross-AI handoff
-In the browser, import a project, fill in optional goals, decisions, completed work, pending work and manually reported checks, then export `lifeboat-transfer.zip`. Extract it before use: it contains `project.lifeboat`, `handoff.json` and `HANDOFF.md`. The sidecar binds the exact archive bytes by SHA-256 and size. Default secret exclusions always apply; notes are screened heuristically, not guaranteed secret-free. No automatic conversation scraping or AI account integration. Review all files and notes before sharing.
+In the browser, import a project, fill in optional goals, decisions, completed work, pending work and manually reported checks, then export `lifeboat-transfer.zip`. It contains `project.lifeboat`, `handoff.json` and `HANDOFF.md`. The sidecar binds the exact archive bytes by SHA-256 and size. Default secret exclusions always apply; notes are screened heuristically, not guaranteed secret-free. No automatic conversation scraping or AI account integration. Review all files and notes before sharing.
 
-Verify the binding and the bundle contents without running code:
+**Restore a transfer.** With this checkout’s `index.html`, open the transfer ZIP directly (up to 80 MiB) using **选择文件 / ZIP**. Lifeboat verifies the binding and the inner files before offering **恢复为普通 ZIP**. Notes stay in the transfer archive. The [published v1.0.0 app](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0) still requires manual extraction. See the [quick start](QUICKSTART.md) for both paths.
+
+For independent verification, extract the transfer ZIP and check both files without running project code:
 
 ```sh
 python tools/handoff.py project.lifeboat handoff.json

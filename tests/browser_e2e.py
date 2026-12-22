@@ -93,23 +93,7 @@ def check_empty_backup(page, work):
             expect(page.locator("#bundle")).to_be_disabled()
             expect(page.locator("#restore")).to_be_disabled()
 
-def test(browser_type, origin, work, mobile):
-    browser = browser_type.launch()
-    settings = {"accept_downloads": True}
-    if mobile:
-        settings.update(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
-    context = browser.new_context(**settings)
-    external, errors = [], []
-    def route(r):
-        if r.request.url.startswith(origin + "/"):
-            r.continue_()
-        else:
-            external.append(r.request.url)
-            r.abort()
-    context.route("**/*", route)
-    page = context.new_page()
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(origin + "/")
+def check_demo(page, work):
     expect(page.locator("#status")).to_contain_text("等待导入")
     page.locator("#demo").click()
     expect(page.locator("#status")).to_contain_text("示例项目检查完成")
@@ -127,6 +111,83 @@ def test(browser_type, origin, work, mobile):
     with zipfile.ZipFile(restored_demo) as z:
         assert sorted(z.namelist()) == ["README.md", "index.html", "package.json", "src/main.ts"]
         assert b"assets/missing.png" in z.read("index.html")
+    return restored_demo
+
+def check_transfer_import(page, transfer, original):
+    # The exported ZIP was renamed to transfer.zip. Detect it by its contents.
+    page.locator("#zip").set_input_files(str(transfer))
+    expect(page.locator("#status")).to_contain_text("迁移包校验完成")
+    expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
+    expect(page.locator("#ctx-goal")).to_have_value("")
+    restored = transfer.with_name("restored-transfer.zip")
+    download(page, "#restore", restored, "restored-project.zip")
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(restored) as result:
+        retained = [name for name in source.namelist() if name != ".env"]
+        assert sorted(result.namelist()) == sorted(retained)
+        for name in retained:
+            assert result.read(name) == source.read(name)
+
+    # Keep the inner bundle and ZIP checksums valid, but break the sidecar binding.
+    bad = transfer.with_name("mismatched-transfer.zip")
+    with zipfile.ZipFile(transfer) as source, zipfile.ZipFile(bad, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "handoff.json":
+                record = json.loads(data)
+                assert record["context"]["goal"] == "Continue the synthetic fixture"
+                record["bundle"]["sha256"] = "0" * 64
+                data = json.dumps(record).encode("utf-8")
+            target.writestr(name, data)
+    page.locator("#zip").set_input_files(str(bad))
+    expect(page.locator("#status")).to_contain_text("导入失败")
+    expect(page.locator("#result")).to_be_hidden()
+
+def check_offline_download(browser, html, work, settings):
+    # Keep the standalone HTML separate from the source checkout and fixtures.
+    work.mkdir()
+    app = work / "index.html"
+    app.write_bytes(html.read_bytes())
+    # WebKit's offline emulation also blocks local file reads. Reject and
+    # record HTTP(S) requests on both engines, plus emulate offline in Chromium.
+    offline = browser.browser_type.name == "chromium"
+    context = browser.new_context(offline=offline, service_workers="block", **settings)
+    network, errors = [], []
+
+    def block_request(route):
+        network.append(route.request.url)
+        route.abort()
+
+    context.route("http://**/*", block_request)
+    context.route("https://**/*", block_request)
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        page.goto(app.as_uri())
+        check_demo(page, work)
+        assert not network, network
+        assert not errors, errors
+    finally:
+        context.close()
+
+def test(browser_type, origin, work, mobile):
+    browser = browser_type.launch()
+    settings = {"accept_downloads": True}
+    if mobile:
+        settings.update(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+    check_offline_download(browser, ROOT / "index.html", work / "离线 demo", settings)
+    context = browser.new_context(**settings)
+    external, errors = [], []
+    def route(r):
+        if r.request.url.startswith(origin + "/"):
+            r.continue_()
+        else:
+            external.append(r.request.url)
+            r.abort()
+    context.route("**/*", route)
+    page = context.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(origin + "/")
+    restored_demo = check_demo(page, work)
 
     # Folder selection must keep the archive itself, even with no sibling files.
     folder = work / "backups"
@@ -183,6 +244,8 @@ def test(browser_type, origin, work, mobile):
     download(page,"#restore",restored,"restored-project.zip")
     with zipfile.ZipFile(restored) as z:
         assert z.read("assets/icon.png") == bytes([0,255,127,3])
+
+    check_transfer_import(page, transfer, old_zip)
 
     page.locator("#zip").set_input_files(str(new_zip))
     expect(page.locator("#status")).to_contain_text("静态检查完成")
@@ -244,7 +307,7 @@ def main():
             server.shutdown()
             server.server_close()
             thread.join()
-    print("PASS real browser UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",args.engine)
+    print("PASS offline HTML demo, loopback UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",args.engine)
 
 if __name__=="__main__":
     main()
