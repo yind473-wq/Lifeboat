@@ -8,10 +8,10 @@ from .capture import inventory_repository, snapshot_repository
 from .drill import drill_repository
 from .handoff import check as _check
 from .output import restore_bundle
+from .protection import reserve
 from .protocol import protocol_schema
 from .recovery import inventory_bundle, rescue
 from .replay import replay_recovery
-from .protection import reserve
 from .salvage_zip import salvage
 from .verify import PROFILES
 from .verify import verify as _verify

@@ -135,6 +135,14 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
     startDir + r32(e + 12) !== e
   )
     throw Error("ZIP 目录长度不符或文件过多");
+  function checkExtra(start, length) {
+    const end = start + length;
+    while (start < end) {
+      if (start + 4 > end || r16(start) === 1) throw Error("无效的 ZIP 扩展字段或 ZIP64");
+      start += 4 + r16(start + 2);
+      if (start > end) throw Error("ZIP 扩展字段长度不符");
+    }
+  }
   const intervals = [];
   const filenameDecoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   for (let i = 0; i < count; i++) {
@@ -152,6 +160,7 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
     if (r16(p + 34) || [comp, size, off].includes(0xffffffff))
       throw Error("不支持分卷或 ZIP64 条目");
     if (p + 46 + nl + el + cl > e) throw Error("目录超出范围");
+    checkExtra(p + 46 + nl, el);
     let raw = filenameDecoder.decode(u.subarray(p + 46, p + 46 + nl));
     p += 46 + nl + el + cl;
     let directory = raw.endsWith("/"),
@@ -190,7 +199,19 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
       filenameDecoder.decode(u.subarray(localName, localName + r16(off + 26))) !== raw
     )
       throw Error("压缩内容越界或名称不符");
-    intervals.push([off, body + comp]);
+    checkExtra(localName + r16(off + 26), r16(off + 28));
+    let end = body + comp;
+    if (flags & 8) {
+      const matches = (start) =>
+        start + 12 <= startDir &&
+        r32(start) === checksum &&
+        r32(start + 4) === comp &&
+        r32(start + 8) === size;
+      if (matches(end)) end += 12;
+      else if (end + 16 <= startDir && r32(end) === 0x08074b50 && matches(end + 4)) end += 16;
+      else throw Error("ZIP 数据描述符无效");
+    }
+    intervals.push([off, end]);
     if (!directory)
       files.push({ path, size, method, checksum, data: u.subarray(body, body + comp) });
   }

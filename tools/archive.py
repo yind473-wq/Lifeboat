@@ -208,6 +208,16 @@ def _check_directory(stream: IO[bytes]) -> tuple[int, int]:
     return count, offset
 
 
+def check_extra(data: bytes) -> None:
+    """Small writers can emit a ZIP64 extension without 32-bit sentinel lengths."""
+    offset = 0
+    while offset < len(data):
+        require(offset + 4 <= len(data), "truncated extra field")
+        field, size = struct.unpack_from("<HH", data, offset)
+        offset += 4 + size
+        require(field != 1 and offset <= len(data), "invalid or ZIP64 extra field")
+
+
 def _directory(archive, count, *, allow_directories):
     """Validate entry types, encoding, flags and names before inspecting payloads."""
     infos = archive.infolist()
@@ -215,6 +225,7 @@ def _directory(archive, count, *, allow_directories):
     names = {}
     directories = set()
     for info in infos:
+        check_extra(info.extra)
         name = info.orig_filename
         require(info.filename == name, "ambiguous name")
         path = safe_path(name[:-1] if info.is_dir() else name)
@@ -259,9 +270,20 @@ def local_ranges(stream, infos, directory_start):
                 "inconsistent ZIP lengths or CRC",
             )
         require(stream.read(length) == item.orig_filename.encode(), "inconsistent local path")
+        check_extra(stream.read(extra))
         offset = item.header_offset + 30 + length + extra
         end = offset + item.compress_size
         require(end <= directory_start, "out of bounds ZIP payload")
+        if flags & 8:
+            stream.seek(end)
+            descriptor = stream.read(16)
+            expected = struct.pack("<III", item.CRC, item.compress_size, item.file_size)
+            if descriptor.startswith(expected):
+                end += 12
+            else:
+                require(descriptor == b"PK\x07\x08" + expected, "invalid ZIP data descriptor")
+                end += 16
+            require(end <= directory_start, "ZIP data descriptor overrun")
         offsets[item.filename] = offset
     return offsets
 

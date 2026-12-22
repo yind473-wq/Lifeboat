@@ -80,6 +80,21 @@ class StreamTests(unittest.TestCase):
                 self.bad.write_bytes(buffer.getvalue())
                 self.assertEqual(verify_bundle(self.bad)["integrity"]["status"], "passed")
 
+    def test_salvage_requires_unambiguous_data_descriptors(self):
+        buffer = NonSeekable()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a", b"declared")
+        raw = bytearray(buffer.getvalue())
+        marker = raw.index(b"PK\x07\x08")
+        raw[marker + 4] ^= 1
+        self.bad.write_bytes(raw)
+        self.assertEqual(salvage(self.reference, [self.bad], expect=self.pin)["status"], "blocked")
+        raw[marker + 4] ^= 1
+        del raw[marker : marker + 4]
+        struct.pack_into("<I", raw, len(raw) - 6, raw.index(b"PK\x01\x02"))
+        self.bad.write_bytes(raw)
+        self.assertEqual(salvage(self.reference, [self.bad], expect=self.pin)["status"], "ready")
+
     def test_zip64_local_header_is_unsupported(self):
         with (
             zipfile.ZipFile(self.bad, "w") as archive,
