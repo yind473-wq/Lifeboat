@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Zqh7fhIZB9ej5+EiwijjIRG0r/hn2zlce25Kh4TLE4c='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mHMSo6QRdCZ5mRyXIfgvxvwTCDNNTU/C5zkaF7K1QDs='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -2839,7 +2839,7 @@ async function recoveryExample() {
 }
 
 // An additional private bundle that protects every content key occurring
-// in only one distinct logical source. See tools/reserve.py for the SDK.
+// in only one distinct logical source. See tools/protection.py for the SDK.
 async function prepareReserve(target, archives, donors, plan) {
   if (
     plan.schema !== "lifeboat.rescue.v1" ||

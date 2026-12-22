@@ -1,5 +1,5 @@
 // An additional private bundle that protects every content key occurring
-// in only one distinct logical source. See tools/reserve.py for the SDK.
+// in only one distinct logical source. See tools/protection.py for the SDK.
 async function prepareReserve(target, archives, donors, plan) {
   if (
     plan.schema !== "lifeboat.rescue.v1" ||

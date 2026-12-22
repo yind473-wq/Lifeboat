@@ -80,14 +80,14 @@ class ReserveTests(unittest.TestCase):
         self.assertEqual(self.save(self.a, self.b, self.c)["status"], "already-covered")
         self.assertEqual(self.save(*([self.c] * 8))["status"], "blocked")
         self.assertEqual(self.save(self.c, self.inv)["status"], "blocked")
-        with patch("tools.reserve.open_donors", side_effect=AssertionError):
+        with patch("tools.protection.open_donors", side_effect=AssertionError):
             self.assertEqual(
                 reserve(self.inv, [self.c], expect="wrong", output=self.out)["code"], "pin-mismatch"
             )
         self.assertFalse(self.out.exists())
 
     def test_readback_failure_and_budget_guard(self):
-        with patch("tools.reserve.check_losses", side_effect=ValueError):
+        with patch("tools.protection.check_losses", side_effect=ValueError):
             self.assertEqual(self.save(self.c)["stage"], "check-losses")
         with patch("tools.recovery.MAX_PAYLOAD", sum(map(len, self.files.values()))):
             self.assertEqual(self.save(self.c)["code"], "combined-limit")

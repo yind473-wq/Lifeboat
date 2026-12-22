@@ -18,6 +18,12 @@ except ImportError:
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_sdk_functions_do_not_shadow_modules(self):
+        import tools
+
+        modules = {file.stem for file in Path(tools.__file__).parent.glob("*.py")}
+        self.assertFalse(modules.intersection(tools.__all__))
+
     def test_schema_resources_and_cli(self):
         for name in SCHEMAS:
             with contextlib.redirect_stdout(io.StringIO()) as out:
