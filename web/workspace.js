@@ -213,7 +213,8 @@ function showRecovery(target, report, donorIds, reserve) {
   }
   $("coverageTitle").textContent =
     "可找回 " + report.available_files + " / " + report.target.files + " 个文件";
-  $("coverageTag").textContent = complete ? "文件已齐全" : "还需补充";
+  const scoped = target.data.omitted.some((f) => f.reason === "outside-selected-scope");
+  $("coverageTag").textContent = complete ? (scoped ? "选定组件已齐全" : "文件已齐全") : "还需补充";
   $("coverageTag").classList.toggle("warn", !complete);
   $("progress").max = report.target.files;
   $("progress").value = report.available_files;
@@ -229,6 +230,7 @@ function showRecovery(target, report, donorIds, reserve) {
     " 个。原清单另有 " +
     report.target.omitted +
     " 个排除项。";
+  if (scoped) $("recoverySummary").textContent += "本次只恢复选定组件，其余项目文件不在此清单内。";
   $("salvageSummary").hidden = !report.entries;
   if (report.entries) {
     const e = report.entries;

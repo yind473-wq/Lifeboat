@@ -16,6 +16,7 @@ from . import (
     restore_bundle,
     salvage,
     snapshot_repository,
+    triage,
     verify_bundle,
     verify_handoff,
     vite_contract,
@@ -82,6 +83,26 @@ def main(argv=None):
     salvage_parser.add_argument("--output", help="new complete .lifeboat only (default dry run)")
     salvage_parser.add_argument(
         "--details", action="store_true", help="include private path mappings"
+    )
+    components = sub.add_parser(
+        "triage", help="check declared components independently of full recovery"
+    )
+    components.add_argument("inventory")
+    components.add_argument("sources", nargs="+", help="1–8 independent recovery inputs")
+    components.add_argument("--contract", required=True, help="reference requirements JSON")
+    components.add_argument("--expect", help="independently saved inventory ID")
+    components.add_argument("--expect-contract", help="independently saved contract ID")
+    components.add_argument(
+        "--entry", action="append", dest="entries", help="declared entrypoint, repeatable"
+    )
+    components.add_argument(
+        "--save-scope", help="new scoped inventory, requires entries and both IDs"
+    )
+    components.add_argument(
+        "--salvage", action="store_true", help="explicitly allow damaged or ordinary ZIP files"
+    )
+    components.add_argument(
+        "--details", action="store_true", help="include private names and gap witnesses"
     )
     replay = sub.add_parser("replay", help="recompute a recovery receipt and verify the output")
     replay.add_argument("inventory")
@@ -160,6 +181,19 @@ def main(argv=None):
             details=args.details,
         )
         success = report["status"] in ("ready", "recovered")
+    elif args.command == "triage":
+        report = triage(
+            args.inventory,
+            args.sources,
+            contract=args.contract,
+            expect=args.expect,
+            expect_contract=args.expect_contract,
+            entries=args.entries,
+            save_scope=args.save_scope,
+            allow_salvage=args.salvage,
+            details=args.details,
+        )
+        success = report["status"] in ("ready", "scope-saved")
     elif args.command == "replay":
         report = replay_recovery(
             args.receipt, args.inventory, args.sources, expect=args.expect, result=args.result

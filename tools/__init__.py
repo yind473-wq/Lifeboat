@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .audit import audit as _audit
 from .capture import inventory_repository, snapshot_repository
+from .components import triage
 from .drill import drill_repository
 from .handoff import check as _check
 from .output import restore_bundle
@@ -20,6 +21,7 @@ from .vite import vite_contract
 __version__ = "1.1.0.dev0"
 __all__ = [
     "snapshot_repository",
+    "triage",
     "drill_repository",
     "vite_contract",
     "inventory_repository",

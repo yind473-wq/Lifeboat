@@ -7,8 +7,17 @@ from pathlib import Path
 
 from test_archive import write_bundle
 
-from tools import drill_repository, inventory_bundle, protocol_schema, rescue, reserve, salvage
+from tools import (
+    drill_repository,
+    inventory_bundle,
+    protocol_schema,
+    rescue,
+    reserve,
+    salvage,
+    triage,
+)
 from tools.cli import main
+from tools.contract import Contract
 from tools.protocol import SCHEMAS
 
 try:
@@ -74,6 +83,32 @@ class ProtocolTests(unittest.TestCase):
             saved = reserve(inv, [one, bundle], expect=pin, output=root / "spare")
             validators["reserve"].validate(saved)
             self.assertFalse(validators["reserve"].is_valid(dict(saved, loss_plans_verified=0)))
+            graph = root / "requirements.json"
+            graph.write_text(
+                json.dumps(
+                    {"schema": "lifeboat.contract.v1", "entrypoints": ["a", "b"], "edges": []}
+                )
+            )
+            for b in [one, bundle, root / "absent"]:
+                for mode in (True, False):
+                    validators["triage"].validate(
+                        triage(
+                            inv, [b], expect=pin, contract=graph, allow_salvage=mode, details=True
+                        )
+                    )
+            scoped = triage(
+                inv,
+                [one],
+                contract=graph,
+                expect=pin,
+                expect_contract=Contract.read(graph).pin,
+                entries=["a"],
+                save_scope=root / "component.json",
+            )
+            validators["triage"].validate(scoped)
+            self.assertFalse(
+                validators["triage"].is_valid(dict(scoped, contract_pin_checked=False))
+            )
             validators["drill"].validate(drill_repository(root / "absent"))
         repository = Path(__file__).resolve().parents[1]
         for example in (repository / "examples").glob("*.contract.json"):

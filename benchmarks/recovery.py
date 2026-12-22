@@ -32,8 +32,10 @@ from tools import (  # noqa: E402
     inventory_repository,
     rescue,
     reserve,
+    restore_bundle,
     salvage,
     snapshot_repository,
+    triage,
     verify_bundle,
 )
 
@@ -324,6 +326,59 @@ def resilience(repo, peer, root):
     }
 
 
+def component_trial(root, contract, entry):
+    """Use only the other revision as a source. Verify bytes against the original independently."""
+    original, peer = root / "revision.json", root / "peer"
+    expected = read(root / "head")
+    pin = json.loads(original.read_bytes())
+    # These fixtures were just captured in this harness from the two trusted Git trees.
+    saved_id = inventory_bundle(root / "head")["inventory_id"]
+    assert len(pin["files"]) == len(expected)
+    assessment = triage(original, [peer], contract=contract, expect=saved_id)
+    assert assessment["project_status"] == "incomplete" and assessment["status"] == "incomplete"
+    child = root / "child.json"
+    selected = triage(
+        original,
+        [peer],
+        contract=contract,
+        expect=saved_id,
+        expect_contract=assessment["contract_id"],
+        entries=[entry],
+        save_scope=child,
+    )
+    assert selected["project_status"] == "incomplete" and selected["status"] == "scope-saved"
+    subset_id = selected["scope_inventory_id"]
+    component = root / "component.lifeboat"
+    recovered = rescue(child, [peer], expect=subset_id, output=component)
+    assert recovered["status"] == "recovered"
+    scratch = root / "component.zip"
+    assert restore_bundle(component, output=scratch, expect=subset_id)["status"] == "restored"
+    # Simple independent transitive closure, without Contract or its traversal implementation.
+    spec = json.loads(Path(contract).read_bytes())
+    paths = {entry}
+    while True:
+        expanded = paths | {b for a, b in spec["edges"] if a in paths}
+        if expanded == paths:
+            break
+        paths = expanded
+    with zipfile.ZipFile(scratch) as archive:
+        assert set(archive.namelist()) == paths and all(
+            archive.read(f) == expected[f] for f in paths
+        )
+    return {
+        "project_status": assessment["project_status"],
+        "parent_files": len(expected),
+        "available_from_peer": assessment["project_available"],
+        "requirements": assessment["assessment"],
+        "scope_files": len(paths),
+        "scope_bytes": sum(len(expected[f]) for f in paths),
+        "scope_inventory_id": subset_id,
+        "derivation_id": selected["derivation_id"],
+        "independent_closure_bytes_equal": True,
+        "execution": "not-run",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=53207)
@@ -336,7 +391,13 @@ def main():
     parser.add_argument(
         "--peer", type=Path, help="optional second trusted checkout with some overlapping content"
     )
+    parser.add_argument(
+        "--contract", type=Path, help="optional trusted path requirements for two revisions"
+    )
+    parser.add_argument("--entry", help="declared entrypoint that the peer must be able to provide")
     args = parser.parse_args()
+    if bool(args.contract) != bool(args.entry) or (args.contract and not args.peer):
+        parser.error("--contract and --entry require --peer and must be supplied together")
     if args.peer and not args.repo:
         parser.error("use --peer only with --repo")
     if not __debug__ or not 6 <= args.rounds <= 10000:
@@ -354,6 +415,8 @@ def main():
             report["git_project"] = real(args.repo.resolve(), root)
         if args.peer:
             report["resilience"] = resilience(args.repo.resolve(), args.peer.resolve(), root)
+        if args.contract:
+            report["component"] = component_trial(root, args.contract, args.entry)
         print(json.dumps(report, indent=2))
         cases = report["whole_files"]
         errors = cases["missing_payload_detection"]

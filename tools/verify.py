@@ -30,7 +30,12 @@ PROFILES = {
 
 def inspect_bundle(archive, dest=None):
     with checked_bundle(Path(archive), stage=dest) as bundle:
+        scope = sum(
+            isinstance(row, dict) and row.get("reason") == "outside-selected-scope"
+            for row in bundle.omitted
+        )
         return {
+            **({"outside_selected_scope": scope} if scope else {}),
             "files": len(bundle.files),
             "omitted": len(bundle.omitted),
             "sensitive_files_included": bundle.private,

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oiqyVCp3KsP0FF4xY1f5w6ASEa7cebwAittLbv5BQCQ='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-O/eR9iqr3kJnPKPVPwEiYTAFi8on+p2xRy1GyxgSdAs='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -3063,6 +3063,10 @@ function render(r, manifest = null) {
   $("exactInfo").textContent = manifest
     ? "包含救生包中的全部 " + sourceFiles.length + " 个文件。原清单的排除项无法找回。"
     : "";
+  if (manifest?.omitted.some((f) => f?.reason === "outside-selected-scope")) {
+    $("exactInfo").textContent =
+      "此包仅含选定组件。原项目中有其他文件未纳入，完整性校验仅覆盖所选范围。";
+  }
   if (manifest && sourceFiles.some((f) => reservePath.test(f.path))) {
     $("exactInfo").textContent =
       "这是备用包，可能只含部分文件。请在“多包恢复”中配合原始项目清单和其他备份使用。";
@@ -3618,7 +3622,8 @@ function showRecovery(target, report, donorIds, reserve) {
   }
   $("coverageTitle").textContent =
     "可找回 " + report.available_files + " / " + report.target.files + " 个文件";
-  $("coverageTag").textContent = complete ? "文件已齐全" : "还需补充";
+  const scoped = target.data.omitted.some((f) => f.reason === "outside-selected-scope");
+  $("coverageTag").textContent = complete ? (scoped ? "选定组件已齐全" : "文件已齐全") : "还需补充";
   $("coverageTag").classList.toggle("warn", !complete);
   $("progress").max = report.target.files;
   $("progress").value = report.available_files;
@@ -3634,6 +3639,7 @@ function showRecovery(target, report, donorIds, reserve) {
     " 个。原清单另有 " +
     report.target.omitted +
     " 个排除项。";
+  if (scoped) $("recoverySummary").textContent += "本次只恢复选定组件，其余项目文件不在此清单内。";
   $("salvageSummary").hidden = !report.entries;
   if (report.entries) {
     const e = report.entries;

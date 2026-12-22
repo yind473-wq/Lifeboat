@@ -25,6 +25,21 @@ async def test(root):
         target = Path(work) / "trusted.json"
         bundle = root / "project.lifeboat"
         pin = inventory_bundle(bundle, output=target)["inventory_id"]
+        requirements = Path(work) / "contract.json"
+        requirements.write_text(
+            json.dumps(
+                {
+                    "schema": "lifeboat.contract.v1",
+                    "entrypoints": [json.loads(target.read_bytes())["files"][0]["path"]],
+                    "edges": [
+                        [
+                            json.loads(target.read_bytes())["files"][0]["path"],
+                            "private-do-not-return",
+                        ]
+                    ],
+                }
+            )
+        )
         expected = rescue(target, [bundle], expect=pin)
         await session_test(root, target.relative_to(root).as_posix(), pin, expected)
 
@@ -44,6 +59,7 @@ async def session_test(root, name, pin, expected):
             "verify_project_bundle",
             "verify_project_handoff",
             "plan_project_recovery",
+            "assess_project_components",
         }
         v = payload(
             await session.call_tool("verify_project_bundle", {"bundle": "project.lifeboat"})
@@ -64,6 +80,21 @@ async def session_test(root, name, pin, expected):
         planned = payload(await session.call_tool("plan_project_recovery", args))
         assert planned == expected and planned["status"] == "ready", planned
         assert "mapping" not in planned
+        options = {**args, "contract": str(Path(name).with_name("contract.json").as_posix())}
+        coverage = payload(await session.call_tool("assess_project_components", options))
+        assert coverage["project_status"] == "ready" and coverage["status"] == "incomplete"
+        assert coverage["assessment"]["affected_entrypoints"] == 1
+        assert "private-do-not-return" not in json.dumps(coverage)
+        for extra in [
+            {"expect_contract": "invalid"},
+            {"bundles": []},
+            {"contract": "../private.json"},
+            {"save_scope": "forbidden.json"},
+        ]:
+            reply = await session.call_tool("assess_project_components", {**options, **extra})
+            if not reply.isError and "save_scope" not in extra:
+                assert payload(reply)["status"] == "blocked"
+            assert not (root / "forbidden.json").exists()
         for bad in (
             {"inventory": "../reference.json"},
             {"bundles": []},

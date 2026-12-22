@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path, PureWindowsPath
 
-from . import rescue, verify_bundle, verify_handoff
+from . import rescue, triage, verify_bundle, verify_handoff
 from .recovery import MAX_DONORS
 
 
@@ -95,6 +95,36 @@ def create_server(root):
             reference = workspace_file(root, inventory, ".json")
             donors = [workspace_file(root, name, ".lifeboat") for name in bundles]
             return safe_report(rescue(reference, donors, expect=expect))
+        except (OSError, ValueError, RuntimeError):
+            return {
+                "schema": "lifeboat.mcp-error.v1",
+                "status": "blocked",
+                "reason": "invalid or unavailable workspace file",
+            }
+
+    @server.tool()
+    def assess_project_components(
+        inventory: str,
+        contract: str,
+        bundles: list[str],
+        expect: str | None = None,
+        expect_contract: str | None = None,
+    ) -> dict:
+        """Assess required entrypoint coverage from verified local bundles. Aggregate data
+        only. Check project_status separately from the selected contract. Cannot save a
+        scope, run a build or establish trust. Pass independent IDs when available."""
+        try:
+            if not 1 <= len(bundles) <= MAX_DONORS:
+                raise ValueError("invalid source count")
+            return safe_report(
+                triage(
+                    workspace_file(root, inventory, ".json"),
+                    [workspace_file(root, name, ".lifeboat") for name in bundles],
+                    contract=workspace_file(root, contract, ".json"),
+                    expect=expect,
+                    expect_contract=expect_contract,
+                )
+            )
         except (OSError, ValueError, RuntimeError):
             return {
                 "schema": "lifeboat.mcp-error.v1",

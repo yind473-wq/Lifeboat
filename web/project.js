@@ -61,6 +61,10 @@ function render(r, manifest = null) {
   $("exactInfo").textContent = manifest
     ? "包含救生包中的全部 " + sourceFiles.length + " 个文件。原清单的排除项无法找回。"
     : "";
+  if (manifest?.omitted.some((f) => f?.reason === "outside-selected-scope")) {
+    $("exactInfo").textContent =
+      "此包仅含选定组件。原项目中有其他文件未纳入，完整性校验仅覆盖所选范围。";
+  }
   if (manifest && sourceFiles.some((f) => reservePath.test(f.path))) {
     $("exactInfo").textContent =
       "这是备用包，可能只含部分文件。请在“多包恢复”中配合原始项目清单和其他备份使用。";

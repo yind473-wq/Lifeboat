@@ -73,12 +73,32 @@ class Contract:
     def pin(self) -> str:
         return fingerprint([SCHEMA, self.roots, self.edges])
 
+    def selected(self, roots) -> Contract:
+        """Only declared entrypoints may be selected, never arbitrary missing dependencies."""
+        require(
+            isinstance(roots, (tuple, list)) and 1 <= len(roots) <= len(self.roots),
+            "invalid selection",
+        )
+        chosen = tuple(sorted(safe_path(root) for root in roots))
+        require(
+            len(chosen) == len(set(chosen)) and set(chosen) <= set(self.roots),
+            "unknown or repeated entrypoint",
+        )
+        graph = defaultdict(list)
+        for a, b in self.edges:
+            graph[a].append(b)
+        known = traverse(chosen, graph)
+        return Contract(chosen, tuple((a, b) for a, b in self.edges if a in known))
+
+    @property
+    def required(self):
+        return set(self.roots) | {name for edge in self.edges for name in edge}
+
     def evaluate(self, available, *, details=False) -> dict:
         reverse = defaultdict(list)
-        required = set(self.roots)
+        required = self.required
         for a, b in self.edges:
             reverse[b].append(a)
-            required.update((a, b))
         unavailable = required.difference(available)
         parent = traverse(unavailable, reverse)
         impacted = [name for name in self.roots if name in parent]
@@ -101,5 +121,9 @@ class Contract:
                         break
                     chain.append(step)
                 paths.append({"chain": chain, "truncated": parent[chain[-1]] is not None})
-            report.update(unavailable_paths=sorted(unavailable), witnesses=paths)
+            report.update(
+                ready_entrypoints=[name for name in self.roots if name not in parent],
+                unavailable_paths=sorted(unavailable),
+                witnesses=paths,
+            )
         return report
