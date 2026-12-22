@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 import zipfile
@@ -80,6 +81,26 @@ class VerifyTests(unittest.TestCase):
             r = verify(self.bundle, "python-test", IMAGE)
             self.assertEqual(r["integrity"]["status"], "passed")
             self.assertEqual(r["execution"]["status"], "failed")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory permissions")
+    def test_restrictive_umask_keeps_host_private_and_bind_readable(self):
+        self.make(path="dir/nested/main.py")
+
+        def check(source, *args):
+            self.assertEqual(source.parent.stat().st_mode & 0o077, 0)
+            for p in (source, source / "dir", source / "dir/nested"):
+                self.assertEqual(p.stat().st_mode & 0o777, 0o755)
+            self.assertEqual((source / "dir/nested/main.py").stat().st_mode & 0o777, 0o644)
+            return {"status": "passed"}
+
+        mask = os.umask(0o077)
+        try:
+            with patch("tools.verify.execute", side_effect=check):
+                self.assertEqual(
+                    verify(self.bundle, "python-compile", IMAGE)["execution"]["status"], "passed"
+                )
+        finally:
+            os.umask(mask)
 
     def test_args(self):
         a = docker_args(Path("/tmp/test"), IMAGE, "python-test", "test")

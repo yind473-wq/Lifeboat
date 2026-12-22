@@ -122,6 +122,12 @@ def verify(archive, profile=None, image=None, timeout=120):
             info = inspect_bundle(Path(archive), source)
             report["integrity"] = {"status": "passed", **info}
             if profile and source is not None:
+                # A process umask of 077 must not make the read-only bind mount
+                # inaccessible to UID 65534. Keep the outer private temp dir 0700.
+                source.chmod(0o755)
+                for directory in source.rglob("*"):
+                    if directory.is_dir():
+                        directory.chmod(0o755)
                 report["execution"] = {"profile": profile, "image": image, "status": "blocked"}
                 if profile == "python-compile" and not any(source.rglob("*.py")):
                     report["execution"]["reason"] = "no Python source files"

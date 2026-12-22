@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as d:
     p = Path(d) / "fixture.lifeboat"
     for source, expected in [(b"print(42)\n", "passed"), (b"def broken(\n", "failed")]:
         row = {
-            "path": "main.py",
+            "path": "nested/main.py",
             "bytes": len(source),
             "sha256": hashlib.sha256(source).hexdigest(),
         }
@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as d:
         }
         with zipfile.ZipFile(p, "w") as z:
             z.writestr("lifeboat.json", json.dumps(m))
-            z.writestr("project/main.py", source)
+            z.writestr("project/nested/main.py", source)
         r = verify(p, "python-compile", image)
         print(json.dumps(r))
         assert r["integrity"]["status"] == "passed"
