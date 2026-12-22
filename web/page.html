@@ -126,22 +126,44 @@
         </section>
         <section class="card">
           <h2>交接给其他人或 AI</h2>
-          <p>迁移包会排除疑似敏感文件和识别出的嵌套压缩包。请先审查文件及排除清单。选填进度，勿填写凭据或私人信息。</p>
-          <label class="field" for="ctx-goal">项目目标<textarea id="ctx-goal" maxlength="4000" rows="2" placeholder="例如，迁移到本地并恢复开发环境"></textarea></label>
-          <details><summary>补充决策、进展和验证记录</summary>
-            <div class="form-grid">
-              <label class="field" for="ctx-decisions">设计决策<textarea id="ctx-decisions" maxlength="4000" rows="3"></textarea></label>
-              <label class="field" for="ctx-completed">已完成<textarea id="ctx-completed" maxlength="4000" rows="3"></textarea></label>
-              <label class="field" for="ctx-pending">待办事项<textarea id="ctx-pending" maxlength="4000" rows="3"></textarea></label>
-              <label class="field" for="ctx-checks">人工验证记录<textarea id="ctx-checks" maxlength="4000" rows="3"></textarea></label>
-            </div>
-          </details>
-          <div class="box">
-            <div id="transferPreview" role="status"></div>
-            <details id="transferOmissions" hidden><summary>查看排除文件与原因</summary><pre tabindex="0"></pre></details>
+          <label class="tick"><input id="shareMode" type="checkbox" autocomplete="off" aria-controls="sharePanel">只分享我选中的文件</label>
+          <div id="sharePanel" hidden>
+            <p>生成普通 ZIP，保留所选文件的相对路径。不会附带清单、排除项和交接说明。疑似敏感文件和已识别的压缩包不可选。分享前请检查内容。</p>
+            <fieldset id="shareControls">
+              <legend>逐个选择要分享的文件</legend>
+              <label class="field" for="shareQuery">按路径查找<input id="shareQuery" type="text" autocomplete="off" autocapitalize="off" maxlength="256" spellcheck="false"></label>
+              <div class="shareBar">
+                <label class="tick"><input id="selectedOnly" type="checkbox" autocomplete="off">只看已选</label>
+                <button type="button" class="text" id="shareClear">清空选择</button>
+              </div>
+              <div id="shareRows"></div>
+              <div class="shareBar">
+                <button type="button" class="text" id="sharePrev">上一页</button>
+                <span id="sharePage" role="status"></span>
+                <button type="button" class="text" id="shareNext">下一页</button>
+              </div>
+              <div class="actions"><button class="primary" id="shareZip" aria-describedby="selectedCount" disabled>复核并下载所选文件 ZIP</button><span id="selectedCount" role="status"></span></div>
+            </fieldset>
+            <p id="shareStatus" role="status" class="notice"></p>
           </div>
-          <div class="actions"><button id="transfer" class="primary" aria-describedby="transferPreview">生成迁移包 ZIP</button></div>
-          <div id="transferStatus" role="status" class="notice"></div>
+          <div id="fullTransfer">
+            <p>迁移包会记录排除项的文件名。自动筛查可能遗漏隐私内容，分享前请人工复查。选填进度，勿填写凭据。</p>
+            <label class="field" for="ctx-goal">项目目标<textarea id="ctx-goal" maxlength="4000" rows="2" placeholder="例如，迁移到本地并恢复开发环境"></textarea></label>
+            <details><summary>补充决策、进展和验证记录</summary>
+              <div class="form-grid">
+                <label class="field" for="ctx-decisions">设计决策<textarea id="ctx-decisions" maxlength="4000" rows="3"></textarea></label>
+                <label class="field" for="ctx-completed">已完成<textarea id="ctx-completed" maxlength="4000" rows="3"></textarea></label>
+                <label class="field" for="ctx-pending">待办事项<textarea id="ctx-pending" maxlength="4000" rows="3"></textarea></label>
+                <label class="field" for="ctx-checks">人工验证记录<textarea id="ctx-checks" maxlength="4000" rows="3"></textarea></label>
+              </div>
+            </details>
+            <div class="box">
+              <div id="transferPreview" role="status"></div>
+              <details id="transferOmissions" hidden><summary>查看排除文件与原因</summary><pre tabindex="0"></pre></details>
+            </div>
+            <div class="actions"><button id="transfer" class="primary" aria-describedby="transferPreview">生成迁移包 ZIP</button></div>
+            <div id="transferStatus" role="status" class="notice"></div>
+          </div>
         </section>
       </div>
     </section>

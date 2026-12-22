@@ -46,6 +46,16 @@ const run=s=>vm.runInContext(s,ctx);
    ? {path:f.path,bytes:new TextEncoder().encode(JSON.stringify(rebound))}:f);
  await assert.rejects(readOuter(altered), /SHA-256 或长度校验失败/);
 
+ // Keep the integration fail-closed even for a stale or inconsistent UI selection.
+ run("const shareFiles=[entry('public', enc.encode('public')),entry('.env',enc.encode('other')),entry('archive.zip',enc.encode('other'))];const shareReport=scan(shareFiles,'private');");
+ for (const path of ['missing','.env','archive.zip']) {
+   ctx.hiddenPath = path;
+   await assert.rejects(run("verifiedSelection(shareFiles,shareReport,new Set(['public',hiddenPath]))"), /不允许分享/);
+ }
+ await assert.rejects(run("verifiedSelection(shareFiles,shareReport,new Set())"), /先选择/);
+ await assert.rejects(run("verifiedSelection([{...shareFiles[0],size:MAXZIP}],shareReport,new Set(['public']))"), /80 MiB/);
+ const only = await run("(async()=>readZip(await verifiedSelection(shareFiles,shareReport,new Set(['public']))))()");
+ assert.deepEqual(Array.from(only, f => f.path),['public']);
  // Keep single nested archives and file selections opaque.
  const single = await readOuter(entries.filter(f=>f.path==='project.lifeboat'));
  assert.equal(single.files[0].path,'project.lifeboat');

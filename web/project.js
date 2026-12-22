@@ -54,6 +54,7 @@ function previewPack() {
   updateLocalPreview();
 }
 function render(r, manifest = null) {
+  resetSharing();
   openedManifest = manifest;
   $("exactRestore").hidden = !manifest;
   $("saveStatus").textContent = "";
@@ -153,6 +154,7 @@ async function load(list) {
   $("result").classList.add("hidden");
   $("backup").classList.remove("active-work");
   openedManifest = null;
+  resetSharing();
   setRecord(null);
   $("verifyResult").textContent = "";
   $("status").textContent = "正在本地检查…";
@@ -318,9 +320,9 @@ $("copy").onclick = async () => {
   }
 };
 $("transfer").onclick = async () => {
-  if (!current || busy) return;
+  if (!current || busy || $("shareMode").checked) return;
   busy = true;
-  $("transfer").disabled = true;
+  $("shareMode").disabled = $("transfer").disabled = true;
   $("transferStatus").textContent = "正在绑定归档与接续记录…";
   try {
     let ctx = Object.fromEntries(CONTEXT_FIELDS.map((k) => [k, $("ctx-" + k).value]));
@@ -332,7 +334,7 @@ $("transfer").onclick = async () => {
     $("transferStatus").textContent = "导出失败：" + e.message;
   } finally {
     busy = false;
-    $("transfer").disabled = false;
+    $("shareMode").disabled = $("transfer").disabled = false;
   }
 };
 let comparisonReport = null;

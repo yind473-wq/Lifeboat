@@ -24,6 +24,7 @@ SCAN = """async () => {
 STATES = [
     ("landing", []),
     ("loaded", ["#demo"]),
+    ("selected-files", ["#shareMode", "#shareRows input:first-child >> nth=0"]),
     ("salvage", ['nav a[href="#rescue"]', "#salvageMode"]),
     ("incomplete", ["#rescueDemo"]),
     ("covered", ["#addExample"]),

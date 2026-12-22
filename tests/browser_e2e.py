@@ -71,6 +71,74 @@ def expect_counts(preview, kept, omitted):
     expect(preview).to_contain_text(f"排除 {omitted} 个文件")
 
 
+def check_minimal_zip(page, work):
+    """A private backup option and previous notes must not enter the allowlist export."""
+    files = {f"docs/{i:02}.txt": f"public {i}".encode() for i in range(24)}
+    files["中文/说明.md"] = "中文笔记".encode()
+    files["<b>plain.txt"] = b"shows as text"
+    files["marker\u202etrue.txt"] = b"requires visible controls"
+    files[".env"] = b"private environment"
+    files["records/payroll.txt"] = b"unselected personal records"
+    files["other.zip"] = b"private archive"
+    source = work / "private-company-name.zip"
+    with zipfile.ZipFile(source, "x") as z:
+        for name, body in files.items():
+            z.writestr(name, body)
+    page.locator("#zip").set_input_files(str(source))
+    expect(page.locator("#status")).to_contain_text("静态检查完成")
+    page.locator("#ctx-goal").fill("private task name")
+    page.locator("#includeSecrets").check()
+    page.locator("#shareMode").check()
+    expect(page.locator("#fullTransfer")).to_be_hidden()
+    expect(page.locator("#shareZip")).to_be_disabled()
+    expect(page.locator("#selectedCount")).to_contain_text("已选 0 个文件，可选 28 个")
+    expect(page.locator("#shareRows label")).to_have_count(20)
+    expect(page.locator("#shareRows")).to_contain_text("<b>plain.txt")
+    expect(page.locator("#shareRows b")).to_have_count(0)
+    page.locator("#shareRows label").filter(has_text="docs/01.txt").click()
+    page.locator("#shareNext").click()
+    expect(page.locator("#sharePage")).to_contain_text("2 / 2")
+    expect(page.locator("#shareRows")).to_contain_text("[U+202E]")
+    page.locator("#shareRows label").filter(has_text="中文").click()
+    page.locator("#sharePrev").click()
+    expect(page.locator("#shareRows input:checked")).to_have_count(1)
+    for text in (".env", "other.zip", "absent"):
+        page.locator("#shareQuery").fill(text)
+        expect(page.locator("#shareRows input")).to_have_count(0)
+    expect(page.locator("#selectedCount")).to_contain_text("2 个已选文件在本页以外")
+    page.locator("#selectedOnly").check()
+    expect(page.locator("#shareRows input")).to_have_count(2)
+    expect(page.locator("#shareRows")).not_to_contain_text("payroll")
+    selected = work / "only-two.zip"
+    download(page, "#shareZip", selected, "shared-files.zip")
+    expect(page.locator("#shareStatus")).to_contain_text("已复核 2 个文件")
+    names = ["docs/01.txt", "中文/说明.md"]
+    with zipfile.ZipFile(selected) as z:
+        assert z.namelist() == names
+        assert z.comment == b""
+        for name in names:
+            assert z.read(name) == files[name]
+    for item in (b".env", b"other.zip", b"private", b"payroll", b"records", b"docs/02.txt"):
+        assert item not in selected.read_bytes()
+    page.locator("#shareRows input").first.focus()
+    page.keyboard.press("Space")
+    expect(page.locator("#shareRows input")).to_have_count(1)
+    page.locator("#shareClear").click()
+    expect(page.locator("#shareZip")).to_be_disabled()
+    page.locator("#shareRows input").first.check()
+    page.locator("#shareMode").uncheck()
+    expect(page.locator("#ctx-goal")).to_have_value("private task name")
+    page.locator("#shareMode").check()
+    expect(page.locator("#shareZip")).to_be_disabled()
+    page.locator("#shareRows input").first.check()
+    page.locator("#demo").click()
+    expect(page.locator("#shareMode")).not_to_be_checked()
+    expect(page.locator("#sharePanel")).to_be_hidden()
+    expect(page.locator("#shareRows input")).to_have_count(0)
+    expect(page.locator("#shareZip")).to_be_disabled()
+    expect(page.locator("#ctx-goal")).to_have_value("")
+
+
 def check_empty_backup(page, work):
     source = work / "excluded.zip"
     generated = "node_modules/<b>skip.js"  # Render markup-like names as text.
@@ -436,6 +504,7 @@ def test(browser_type, origin, work, mobile):
         assert z.read("project/backups/demo.zip") == restored_demo.read_bytes()
 
     check_empty_backup(page, work)
+    check_minimal_zip(page, work)
 
     old_zip, new_zip = work / "old.zip", work / "new.zip"
     old, new = work / "old.lifeboat", work / "new.lifeboat"

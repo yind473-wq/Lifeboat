@@ -21,6 +21,7 @@
     ["scripts/build_web.py", "web/compare.js"],
     ["scripts/build_web.py", "web/project.js"],
     ["scripts/build_web.py", "web/workspace.js"],
+    ["scripts/build_web.py", "web/sharing.js"],
     ["pyproject.toml", "tools/cli.py"],
     ["pyproject.toml", "tools/__init__.pyi"],
     ["pyproject.toml", "tools/py.typed"],

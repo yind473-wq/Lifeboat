@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-O/eR9iqr3kJnPKPVPwEiYTAFi8on+p2xRy1GyxgSdAs='; style-src 'sha256-dprmImQ0S9LEBYgV77U5pFToJLcURx1EISSn9MtWAbE='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0UfUCwtEGFA1VjRq+rhLO38jouR0qoibApOYPRAic5A='; style-src 'sha256-79VTP9Iw0OwqoH34AZ1SKbSxuT+Qwn1JIlvzb+vCyn8='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -995,6 +995,62 @@ footer a {
     margin-top: 0;
   }
 }
+
+#shareControls {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 0;
+  min-inline-size: 0;
+}
+#shareControls legend {
+  color: var(--ink);
+  padding: 0;
+  font-weight: 700;
+}
+.shareBar {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--soft);
+}
+.shareBar .tick {
+  margin: 0;
+}
+.shareBar button {
+  min-width: 60px;
+  font-size: 14px;
+}
+#shareRows {
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--mint);
+  border-radius: 12px;
+}
+#shareRows label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+#shareRows label + label {
+  border-top: 1px solid var(--line);
+}
+#shareRows bdi {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#selectedCount {
+  font-size: 15px;
+  color: var(--soft);
+}
 </style>
 </head>
 <body>
@@ -1182,22 +1238,44 @@ footer a {
         </section>
         <section class="card">
           <h2>交接给其他人或 AI</h2>
-          <p>迁移包会排除疑似敏感文件和识别出的嵌套压缩包。请先审查文件及排除清单。选填进度，勿填写凭据或私人信息。</p>
-          <label class="field" for="ctx-goal">项目目标<textarea id="ctx-goal" maxlength="4000" rows="2" placeholder="例如，迁移到本地并恢复开发环境"></textarea></label>
-          <details><summary>补充决策、进展和验证记录</summary>
-            <div class="form-grid">
-              <label class="field" for="ctx-decisions">设计决策<textarea id="ctx-decisions" maxlength="4000" rows="3"></textarea></label>
-              <label class="field" for="ctx-completed">已完成<textarea id="ctx-completed" maxlength="4000" rows="3"></textarea></label>
-              <label class="field" for="ctx-pending">待办事项<textarea id="ctx-pending" maxlength="4000" rows="3"></textarea></label>
-              <label class="field" for="ctx-checks">人工验证记录<textarea id="ctx-checks" maxlength="4000" rows="3"></textarea></label>
-            </div>
-          </details>
-          <div class="box">
-            <div id="transferPreview" role="status"></div>
-            <details id="transferOmissions" hidden><summary>查看排除文件与原因</summary><pre tabindex="0"></pre></details>
+          <label class="tick"><input id="shareMode" type="checkbox" autocomplete="off" aria-controls="sharePanel">只分享我选中的文件</label>
+          <div id="sharePanel" hidden>
+            <p>生成普通 ZIP，保留所选文件的相对路径。不会附带清单、排除项和交接说明。疑似敏感文件和已识别的压缩包不可选。分享前请检查内容。</p>
+            <fieldset id="shareControls">
+              <legend>逐个选择要分享的文件</legend>
+              <label class="field" for="shareQuery">按路径查找<input id="shareQuery" type="text" autocomplete="off" autocapitalize="off" maxlength="256" spellcheck="false"></label>
+              <div class="shareBar">
+                <label class="tick"><input id="selectedOnly" type="checkbox" autocomplete="off">只看已选</label>
+                <button type="button" class="text" id="shareClear">清空选择</button>
+              </div>
+              <div id="shareRows"></div>
+              <div class="shareBar">
+                <button type="button" class="text" id="sharePrev">上一页</button>
+                <span id="sharePage" role="status"></span>
+                <button type="button" class="text" id="shareNext">下一页</button>
+              </div>
+              <div class="actions"><button class="primary" id="shareZip" aria-describedby="selectedCount" disabled>复核并下载所选文件 ZIP</button><span id="selectedCount" role="status"></span></div>
+            </fieldset>
+            <p id="shareStatus" role="status" class="notice"></p>
           </div>
-          <div class="actions"><button id="transfer" class="primary" aria-describedby="transferPreview">生成迁移包 ZIP</button></div>
-          <div id="transferStatus" role="status" class="notice"></div>
+          <div id="fullTransfer">
+            <p>迁移包会记录排除项的文件名。自动筛查可能遗漏隐私内容，分享前请人工复查。选填进度，勿填写凭据。</p>
+            <label class="field" for="ctx-goal">项目目标<textarea id="ctx-goal" maxlength="4000" rows="2" placeholder="例如，迁移到本地并恢复开发环境"></textarea></label>
+            <details><summary>补充决策、进展和验证记录</summary>
+              <div class="form-grid">
+                <label class="field" for="ctx-decisions">设计决策<textarea id="ctx-decisions" maxlength="4000" rows="3"></textarea></label>
+                <label class="field" for="ctx-completed">已完成<textarea id="ctx-completed" maxlength="4000" rows="3"></textarea></label>
+                <label class="field" for="ctx-pending">待办事项<textarea id="ctx-pending" maxlength="4000" rows="3"></textarea></label>
+                <label class="field" for="ctx-checks">人工验证记录<textarea id="ctx-checks" maxlength="4000" rows="3"></textarea></label>
+              </div>
+            </details>
+            <div class="box">
+              <div id="transferPreview" role="status"></div>
+              <details id="transferOmissions" hidden><summary>查看排除文件与原因</summary><pre tabindex="0"></pre></details>
+            </div>
+            <div class="actions"><button id="transfer" class="primary" aria-describedby="transferPreview">生成迁移包 ZIP</button></div>
+            <div id="transferStatus" role="status" class="notice"></div>
+          </div>
         </section>
       </div>
     </section>
@@ -1938,6 +2016,34 @@ async function readProject(list) {
     manifest: checked.manifest,
     transfer: standaloneZip,
   };
+}
+
+// Only files explicitly selected by the user can enter this metadata-free export.
+// Reapply the stricter transfer rules even if private backups were enabled.
+async function verifiedSelection(files, report, selected) {
+  if (!(selected instanceof Set) || !selected.size) throw Error("请先选择要分享的文件。");
+  const chosen = planPack(files, report, false, { sharing: true }).keep.filter((f) =>
+    selected.has(f.path),
+  );
+  if (chosen.length !== selected.size) throw Error("所选文件已变化或不允许分享，请重新检查。");
+  checkPaths(chosen.map((f) => f.path));
+  const size = chosen.reduce((n, f) => n + 76 + 2 * enc.encode(f.path).length + f.size, 22);
+  if (size > MAXZIP) throw Error("分享 ZIP 超过 80 MiB，请减少选择。");
+  const result = writeZip(chosen);
+  const checked = await readZip(result, false, { binary: true });
+  if (result.size !== size || checked.length !== chosen.length)
+    throw Error("文件数量或长度校验失败。");
+  for (let i = 0; i < chosen.length; i++) {
+    const original = chosen[i],
+      actual = checked[i];
+    if (
+      actual.path !== original.path ||
+      actual.size !== original.size ||
+      (await sha256(original.bytes)) !== (await sha256(actual.bytes))
+    )
+      throw Error("分享文件校验失败。");
+  }
+  return result;
 }
 
 function scan(files, name) {
@@ -3056,6 +3162,7 @@ function previewPack() {
   updateLocalPreview();
 }
 function render(r, manifest = null) {
+  resetSharing();
   openedManifest = manifest;
   $("exactRestore").hidden = !manifest;
   $("saveStatus").textContent = "";
@@ -3155,6 +3262,7 @@ async function load(list) {
   $("result").classList.add("hidden");
   $("backup").classList.remove("active-work");
   openedManifest = null;
+  resetSharing();
   setRecord(null);
   $("verifyResult").textContent = "";
   $("status").textContent = "正在本地检查…";
@@ -3320,9 +3428,9 @@ $("copy").onclick = async () => {
   }
 };
 $("transfer").onclick = async () => {
-  if (!current || busy) return;
+  if (!current || busy || $("shareMode").checked) return;
   busy = true;
-  $("transfer").disabled = true;
+  $("shareMode").disabled = $("transfer").disabled = true;
   $("transferStatus").textContent = "正在绑定归档与接续记录…";
   try {
     let ctx = Object.fromEntries(CONTEXT_FIELDS.map((k) => [k, $("ctx-" + k).value]));
@@ -3334,7 +3442,7 @@ $("transfer").onclick = async () => {
     $("transferStatus").textContent = "导出失败：" + e.message;
   } finally {
     busy = false;
-    $("transfer").disabled = false;
+    $("shareMode").disabled = $("transfer").disabled = false;
   }
 };
 let comparisonReport = null;
@@ -3795,6 +3903,142 @@ $("rescueExport").onclick = () => {
   const report = { ...preview.report };
   delete report.mapping; // aggregate evidence only, like the CLI default
   download(JSON.stringify(report, null, 2), "application/json", "lifeboat-rescue.json");
+};
+
+// An independent, opt-in file allowlist. No manifest, context or project label goes in this ZIP.
+const selectedPaths = new Set();
+const sharePageSize = 20;
+let eligiblePaths = [],
+  sharePage = 0;
+
+function resetSharing() {
+  selectedPaths.clear();
+  eligiblePaths = [];
+  sharePage = 0;
+  $("shareMode").checked = $("selectedOnly").checked = false;
+  $("shareMode").disabled = false;
+  $("shareQuery").value = $("shareStatus").textContent = "";
+  $("shareRows").replaceChildren();
+  $("sharePanel").hidden = true;
+  $("fullTransfer").hidden = false;
+  $("shareZip").disabled = true;
+}
+function shareSummary() {
+  const count = selectedPaths.size;
+  const outside = count - $("shareRows").querySelectorAll("input:checked").length;
+  $("selectedCount").textContent =
+    "已选 " +
+    count +
+    " 个文件，可选 " +
+    eligiblePaths.length +
+    " 个。" +
+    (outside ? "其中 " + outside + " 个已选文件在本页以外。请用“只看已选”核对。" : "");
+  $("shareZip").disabled = !count;
+  $("shareClear").disabled = !count;
+}
+function filteredPaths() {
+  const query = $("shareQuery").value.trim().toLowerCase();
+  const selected = $("selectedOnly").checked;
+  return eligiblePaths.filter(
+    (name) => (!selected || selectedPaths.has(name)) && name.toLowerCase().includes(query),
+  );
+}
+function showSharePaths() {
+  const remaining = filteredPaths();
+  const pages = Math.ceil(remaining.length / sharePageSize);
+  sharePage = Math.max(0, Math.min(sharePage, pages - 1));
+  const start = sharePage * sharePageSize;
+  const rows = $("shareRows");
+  rows.replaceChildren();
+  for (const path of remaining.slice(start, start + sharePageSize)) {
+    const row = document.createElement("label");
+    const item = document.createElement("input");
+    item.type = "checkbox";
+    item.autocomplete = "off";
+    item.checked = selectedPaths.has(path);
+    item.onchange = () => {
+      $("shareStatus").textContent = "";
+      if (item.checked) selectedPaths.add(path);
+      else selectedPaths.delete(path);
+      shareSummary();
+      if ($("selectedOnly").checked) {
+        const index = [...rows.children].indexOf(row);
+        showSharePaths();
+        const next = rows.children[Math.min(index, rows.children.length - 1)];
+        (next?.firstChild || $("selectedOnly")).focus();
+      }
+    };
+    const name = document.createElement("bdi");
+    name.textContent = path.replace(
+      /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,
+      (c) => "[U+" + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0") + "]",
+    );
+    row.append(item, name);
+    rows.append(row);
+  }
+  rows.scrollTop = 0;
+  $("sharePage").textContent = !pages
+    ? "没有符合条件的文件"
+    : "第 " + (sharePage + 1) + " / " + pages + " 页";
+  $("sharePage").parentElement.hidden = pages === 1;
+  $("sharePrev").disabled = sharePage === 0;
+  $("shareNext").disabled = sharePage + 1 >= pages;
+  $("sharePrev").hidden = $("shareNext").hidden = pages <= 1;
+  shareSummary();
+}
+$("shareMode").onchange = () => {
+  if (!current || !$("shareMode").checked) {
+    resetSharing();
+    return;
+  }
+  $("sharePanel").hidden = false;
+  $("fullTransfer").hidden = true;
+  eligiblePaths = planPack(sourceFiles, current, false, { sharing: true })
+    .keep.map((f) => f.path)
+    .sort(comparePath);
+  showSharePaths();
+};
+$("shareQuery").oninput = () => {
+  sharePage = 0;
+  showSharePaths();
+};
+$("selectedOnly").onchange = () => {
+  sharePage = 0;
+  $("shareQuery").value = "";
+  showSharePaths();
+};
+$("sharePrev").onclick = () => {
+  sharePage--;
+  showSharePaths();
+};
+$("shareNext").onclick = () => {
+  sharePage++;
+  showSharePaths();
+};
+$("shareClear").onclick = () => {
+  selectedPaths.clear();
+  $("shareStatus").textContent = "";
+  $("selectedOnly").checked = false;
+  $("shareQuery").value = "";
+  sharePage = 0;
+  showSharePaths();
+};
+$("shareZip").onclick = async () => {
+  if (busy || !current || !$("shareMode").checked || !selectedPaths.size) return;
+  busy = true;
+  $("shareMode").disabled = $("shareControls").disabled = true;
+  $("shareStatus").textContent = "正在逐项核对所选路径和文件内容…";
+  try {
+    const zip = await verifiedSelection(sourceFiles, current, new Set(selectedPaths));
+    download(zip, "application/zip", "shared-files.zip");
+    $("shareStatus").textContent =
+      "已复核 " + selectedPaths.size + " 个文件。分享前请再次检查内容。";
+  } catch (error) {
+    $("shareStatus").textContent = "没有生成分享包。" + error.message;
+  } finally {
+    busy = false;
+    $("shareMode").disabled = $("shareControls").disabled = false;
+  }
 };
 </script>
 </body>

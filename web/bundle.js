@@ -288,3 +288,31 @@ async function readProject(list) {
     transfer: standaloneZip,
   };
 }
+
+// Only files explicitly selected by the user can enter this metadata-free export.
+// Reapply the stricter transfer rules even if private backups were enabled.
+async function verifiedSelection(files, report, selected) {
+  if (!(selected instanceof Set) || !selected.size) throw Error("请先选择要分享的文件。");
+  const chosen = planPack(files, report, false, { sharing: true }).keep.filter((f) =>
+    selected.has(f.path),
+  );
+  if (chosen.length !== selected.size) throw Error("所选文件已变化或不允许分享，请重新检查。");
+  checkPaths(chosen.map((f) => f.path));
+  const size = chosen.reduce((n, f) => n + 76 + 2 * enc.encode(f.path).length + f.size, 22);
+  if (size > MAXZIP) throw Error("分享 ZIP 超过 80 MiB，请减少选择。");
+  const result = writeZip(chosen);
+  const checked = await readZip(result, false, { binary: true });
+  if (result.size !== size || checked.length !== chosen.length)
+    throw Error("文件数量或长度校验失败。");
+  for (let i = 0; i < chosen.length; i++) {
+    const original = chosen[i],
+      actual = checked[i];
+    if (
+      actual.path !== original.path ||
+      actual.size !== original.size ||
+      (await sha256(original.bytes)) !== (await sha256(actual.bytes))
+    )
+      throw Error("分享文件校验失败。");
+  }
+  return result;
+}
