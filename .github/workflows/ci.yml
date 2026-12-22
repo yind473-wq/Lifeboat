@@ -3,51 +3,88 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  portable:
+    name: SDK on ${{ matrix.os }} with Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.10'
+          - os: ubuntu-latest
+            python: '3.14'
+          - os: macos-latest
+            python: '3.12'
+          - os: windows-latest
+            python: '3.12'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test the standard-library-only installation
+        run: |
+          python -m unittest discover -s tests
+          python -m pip install --no-deps .
+          python -I -m lifeboat_recovery --version
+          lifeboat drill --repo . --contract examples/lifeboat.contract.json --fail-on-omissions
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '22'
-      - run: node tests/core.test.cjs
-      - run: node tests/recovery.test.cjs
-      - run: node tests/compare.test.cjs
-      - run: node tests/compatibility.test.cjs
-      - run: node tests/handoff.test.cjs /tmp/lifeboat-fixture
-      - run: python tools/handoff.py /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json
-      - run: python -m unittest discover -s tests -p 'test_*.py'
-      - name: Install package and verify installed commands
+      - name: Check the offline build and independent JS/Python fixtures
         run: |
-          python -m venv "$RUNNER_TEMP/lifeboat-venv"
-          V="$RUNNER_TEMP/lifeboat-venv/bin"
-          "$V/python" -m pip install --no-deps .
-          "$V/python" -I -m lifeboat_recovery --version
-          "$V/lifeboat" --version
-          "$V/lifeboat" handoff /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json
-          "$V/lifeboat" verify /tmp/lifeboat-fixture/project.lifeboat
-          "$V/lifeboat" audit --repo .
-      - name: Test optional MCP integration
+          python scripts/build_web.py --check
+          node tests/core.test.cjs
+          node tests/recovery.test.cjs
+          node tests/compare.test.cjs
+          node tests/compatibility.test.cjs
+          node tests/rescue.test.cjs
+          node tests/handoff.test.cjs "$RUNNER_TEMP/fixture"
+          python -I tools/handoff.py "$RUNNER_TEMP/fixture/project.lifeboat" "$RUNNER_TEMP/fixture/handoff.json"
+      - name: Check SDK types, formatting, coverage and real stdio MCP
         run: |
-          V="$RUNNER_TEMP/lifeboat-venv/bin"
-          "$V/python" -m pip install '.[mcp]'
-          "$V/python" tests/mcp_smoke.py /tmp/lifeboat-fixture
-      - name: Build candidate wheel
-        run: |
-          "$RUNNER_TEMP/lifeboat-venv/bin/python" -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/lifeboat-dist"
-      - uses: actions/upload-artifact@v4
+          python -m pip install -r requirements-dev.txt
+          ruff check tools tests benchmarks drill scripts
+          ruff format --check tools tests benchmarks drill scripts
+          pyright
+          coverage run -m unittest discover -s tests
+          coverage report
+          python -m pip wheel --no-deps . -w "$RUNNER_TEMP/dist"
+          python -m pip install --no-deps "$RUNNER_TEMP"/dist/*.whl
+          python tests/mcp_smoke.py "$RUNNER_TEMP/fixture"
+          lifeboat verify "$RUNNER_TEMP/fixture/project.lifeboat"
+          lifeboat handoff "$RUNNER_TEMP/fixture/project.lifeboat" "$RUNNER_TEMP/fixture/handoff.json"
+          lifeboat audit --repo .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: lifeboat-candidate-wheel
-          path: ${{ runner.temp }}/lifeboat-dist/*.whl
+          name: lifeboat-development-wheel
+          path: ${{ runner.temp }}/dist/*.whl
           if-no-files-found: error
   docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - name: Test real offline execution using trusted synthetic fixtures
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test offline Docker execution on explicitly selected synthetic fixtures
         run: |
-          docker pull python:3.12-slim
-          IMAGE=$(docker image inspect python:3.12-slim --format '{{.Id}}')
+          REF=python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+          docker pull "$REF"
+          IMAGE=$(docker image inspect "$REF" --format '{{.Id}}')
+          umask 077
           PYTHONPATH=. python tests/docker_smoke.py "$IMAGE"

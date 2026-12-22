@@ -11,14 +11,14 @@ jobs:
       matrix:
         engine: [chromium, webkit]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Install browser test dependencies
         run: |
           python -m venv "$RUNNER_TEMP/lifeboat-browser"
           V="$RUNNER_TEMP/lifeboat-browser/bin"
-          "$V/python" -m pip install 'playwright>=1.51,<2'
+          "$V/python" -m pip install 'playwright==1.66.1'
           "$V/python" -m playwright install --with-deps ${{ matrix.engine }}
       - name: Run real browser interaction and download tests
         run: |
