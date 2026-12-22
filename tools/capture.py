@@ -34,6 +34,8 @@ def omit_reason(entry: Entry) -> str | None:
     if entry.mode == "120000":
         return "symlink"
     parts = entry.path.lower().split("/")
+    if any(re.fullmatch(r"lifeboat-reserve-[0-9]+", part) for part in parts[:-1]):
+        return "sensitive-name"
     if EXCLUDED_DIRS.intersection(parts[:-1]):
         return "dependency-directory"
     if (

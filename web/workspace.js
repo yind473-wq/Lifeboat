@@ -81,6 +81,8 @@ let referenceFile = null,
   preview = null;
 function invalidateRecovery() {
   preview = null;
+  $("reserveCard").hidden = $("reserveDownload").disabled = true;
+  $("reserveStatus").textContent = "";
   $("coverage").hidden = true;
   $("rescue").classList.remove("active-work");
   $("rescueDownload").disabled = true;
@@ -176,6 +178,7 @@ function updateGate() {
   const button = $("rescueDownload");
   button.disabled = busy || !complete || !checked;
   button.hidden = !complete;
+  $("reserveDownload").disabled = busy || !preview.reserve || !checked;
   $("recoveryAction").textContent = !complete
     ? "请补充其他备份后再检查。"
     : !checked
@@ -193,10 +196,21 @@ $("expected").oninput = updateGate;
 function progressText(i, total) {
   $("rescueStatus").textContent = "正在校验第 " + i + " / " + total + " 份备份…";
 }
-function showRecovery(target, report, donorIds) {
+function showRecovery(target, report, donorIds, reserve) {
   const { counts: c } = report,
     complete = report.status === "ready";
-  preview = { target, report };
+  preview = { target, report, reserve };
+  $("reserveCard").hidden = !reserve;
+  if (reserve) {
+    $("reserveInfo").textContent =
+      reserve.exposed +
+      " 个文件仅在一份备份中可用。单独保存 " +
+      reserve.expected.summary.files +
+      " 份不同内容，备用包共 " +
+      reserve.size.toLocaleString("zh-CN") +
+      " 字节。" +
+      (reserve.size >= target.summary.bytes ? "对这个项目，直接多存一份完整恢复包也很合适。" : "");
+  }
   $("coverageTitle").textContent =
     "可找回 " + report.available_files + " / " + report.target.files + " 个文件";
   $("coverageTag").textContent = complete ? "文件已齐全" : "还需补充";
@@ -270,6 +284,7 @@ function showRecovery(target, report, donorIds) {
 async function runRecovery(mode = "plan") {
   if (busy) return;
   if (mode === "download" && (!preview || $("rescueDownload").disabled)) return;
+  if (mode === "reserve" && (!preview || $("reserveDownload").disabled)) return;
   busy = true;
   const controls = [
     ...document.querySelectorAll(
@@ -280,6 +295,24 @@ async function runRecovery(mode = "plan") {
   $("rescueDownload").disabled = $("rescueExport").disabled = true;
   let saved = false;
   try {
+    if (mode === "reserve") {
+      if (!confirm("备用包包含未加密的原始文件内容。确定保存在另一处私人存储中？")) return;
+      const result = await buildReserve(
+        preview.target,
+        archives,
+        expectedPin(),
+        { ...preview.report, status: "ready" },
+        preview.reserve,
+        progressText,
+      );
+      download(result.zip, "application/zip", "reserve.lifeboat");
+      $("reserveStatus").textContent =
+        "备用包复核通过。模拟逐份丢失，" +
+        result.trials +
+        " 种情况下仍可找回全部文件。请将其单独保存。";
+      $("rescueStatus").textContent = "备用包已生成。";
+      return;
+    }
     if (mode === "download") {
       if (
         preview.target.data.sensitiveFilesIncluded &&
@@ -312,16 +345,21 @@ async function runRecovery(mode = "plan") {
       redrawSelections();
     }
     const target = example?.target || (await readReference(referenceFile));
-    const ids = [];
-    const plan = await planRecovery(
+    let donors;
+    const plan = await planRecovery(target, archives, expectedPin(), {
+      progress: progressText,
+      onSources: (values) => {
+        donors = values;
+      },
+      salvage: $("salvageMode").checked,
+    });
+    const reserve = await prepareReserve(target, archives, donors, plan);
+    showRecovery(
       target,
-      archives,
-      expectedPin(),
-      progressText,
-      (key) => ids.push(key),
-      $("salvageMode").checked,
+      plan,
+      donors.map((d) => d.summary.files_id),
+      reserve,
     );
-    showRecovery(target, plan, ids);
     if (!$("rescue").hidden) $("coverage").scrollIntoView({ block: "nearest" });
   } catch (error) {
     invalidateRecovery();
@@ -339,6 +377,7 @@ async function runRecovery(mode = "plan") {
 $("rescueRun").onclick = () => runRecovery();
 $("rescueDemo").onclick = () => runRecovery("example");
 $("addExample").onclick = () => runRecovery("add");
+$("reserveDownload").onclick = () => runRecovery("reserve");
 $("rescueDownload").onclick = () => runRecovery("download");
 $("rescueExport").onclick = () => {
   if (!preview || busy) return;

@@ -63,11 +63,25 @@ def _entry(name: str):
     return entry
 
 
-def build_zip(path: Path, target: Inventory, copy: Copy, *, bundle=True) -> None:
+def bundle_metadata(target: Inventory, title=None) -> dict:
+    manifest = target.manifest()
+    if title is not None:
+        manifest["name"] = title
+    return manifest
+
+
+def stored_size(target: Inventory, title=None) -> int:
+    """Bytes for build_zip's seekable, stored ZIP sans extra fields or comments."""
+    sizes = [("lifeboat.json", len(canonical(bundle_metadata(target, title))))]
+    sizes.extend(("project/" + f.path, f.size) for f in target.files)
+    return 22 + sum(30 + 46 + 2 * len(name.encode()) + size for name, size in sizes)
+
+
+def build_zip(path: Path, target: Inventory, copy: Copy, *, bundle=True, title=None) -> None:
     """Deterministic stored ZIP. Only use a private staging location."""
     with zipfile.ZipFile(path, "w", allowZip64=False) as archive:
         if bundle:
-            manifest = canonical(target.manifest())
+            manifest = canonical(bundle_metadata(target, title))
             require(len(manifest) <= MAX_META, "manifest too large")
             archive.writestr(_entry("lifeboat.json"), manifest)
         for member in target.files:

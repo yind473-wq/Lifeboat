@@ -1,5 +1,6 @@
 const secretPattern =
   /-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})|(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)["']?\s{0,16}[:=]\s{0,16}["']?[A-Za-z0-9_+/=.-]{12}/i;
+const reservePath = /(^|\/)lifeboat-reserve-[0-9]+\//i;
 const secretName =
   /(^|\/)(\.env(?:\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|credentials(?:\.[^/]+)?|secrets(?:\.[^/]+)?|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision))$/i;
 function planPack(files, r, include) {
@@ -10,7 +11,8 @@ function planPack(files, r, include) {
     let reason = excluded.test(f.path)
       ? "generated-or-dependency"
       : !include &&
-          (secretName.test(f.path) ||
+          (reservePath.test(f.path) ||
+            secretName.test(f.path) ||
             sensitive.has(f.path) ||
             (f.text !== null && secretPattern.test(f.text)) ||
             f.note ||

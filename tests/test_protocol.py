@@ -7,7 +7,7 @@ from pathlib import Path
 
 from test_archive import write_bundle
 
-from tools import drill_repository, inventory_bundle, protocol_schema, rescue, salvage
+from tools import drill_repository, inventory_bundle, protocol_schema, rescue, reserve, salvage
 from tools.cli import main
 from tools.protocol import SCHEMAS
 
@@ -62,6 +62,12 @@ class ProtocolTests(unittest.TestCase):
                     dict(r, readback="not-run"),
                 ):
                     self.assertFalse(validators["recovery"].is_valid(invalid))
+            alternate = write_bundle(root / "second", {"one": b"1", "two": b"2"})
+            for inputs in ([bundle, alternate], [bundle], [one], [root / "absent"]):
+                validators["reserve"].validate(reserve(inv, inputs, expect=pin, details=True))
+            saved = reserve(inv, [one, bundle], expect=pin, output=root / "spare")
+            validators["reserve"].validate(saved)
+            self.assertFalse(validators["reserve"].is_valid(dict(saved, loss_plans_verified=0)))
             validators["drill"].validate(drill_repository(root / "absent"))
         repository = Path(__file__).resolve().parents[1]
         for example in (repository / "examples").glob("*.contract.json"):

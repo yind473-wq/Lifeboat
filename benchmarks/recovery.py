@@ -31,6 +31,7 @@ from tools import (  # noqa: E402
     inventory_bundle,
     inventory_repository,
     rescue,
+    reserve,
     salvage,
     snapshot_repository,
     verify_bundle,
@@ -277,6 +278,52 @@ def real(repo, root):
     }
 
 
+def resilience(repo, peer, root):
+    """Capture two real revisions. Rebuild without each source, including the new reserve."""
+    inventory, backup, previous, spare = [
+        root / p for p in ("revision.json", "head", "peer", "reserve")
+    ]
+    target = inventory_repository(repo, output=inventory)
+    pin = target["inventory_id"]
+    for checkout, path in [(repo, backup), (peer, previous)]:
+        saved = snapshot_repository(checkout, output=path)
+        assert saved["status"] == "saved" and saved["omitted"] == 0
+    files, older = read(backup), read(previous)
+    copies = set(older.values())
+    exposed = set(files.values()) - copies
+    assert exposed and any(f in copies for f in files.values())
+    original = rescue(inventory, [previous, backup], expect=pin)
+    assert original["status"] == "ready" and not original["survives_any_one_source_loss"]
+    saved = reserve(inventory, [backup, previous], expect=pin, output=spare)
+    assert saved["status"] == "saved" and set(read(spare).values()) == exposed
+    assert saved["reserve_bytes"] == sum(map(len, exposed))
+    sources = [backup, previous, spare]
+    protected = rescue(inventory, sources, expect=pin)
+    assert protected["survives_any_one_source_loss"]
+    trials = []
+    for removed in sources:
+        remaining = [s for s in sources if s != removed]
+        output = root / "remade"
+        r = rescue(inventory, remaining, expect=pin, output=output)
+        assert r["status"] == "recovered" and read(output) == files
+        trials.append(
+            {"lost": removed.name, "identical": True, "remapped": r["counts"]["remapped"]}
+        )
+        output.unlink()
+    return {
+        "target": target["commit"],
+        "peer": inventory_repository(peer)["commit"],
+        "full_stored_archive_bytes": backup.stat().st_size,
+        "reserve_stored_archive_bytes": spare.stat().st_size,
+        "reserve_payload_bytes": saved["reserve_bytes"],
+        "exposed_paths": saved["exposed_files"],
+        "unique_exposed_contents": saved["reserve_objects"],
+        "single_loss_before": original["survives_any_one_source_loss"],
+        "single_loss_after": protected["survives_any_one_source_loss"],
+        "rebuild_after_loss": trials,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=53207)
@@ -286,7 +333,12 @@ def main():
         type=Path,
         help="optional small local fixture without exclusions or export filters",
     )
+    parser.add_argument(
+        "--peer", type=Path, help="optional second trusted checkout with some overlapping content"
+    )
     args = parser.parse_args()
+    if args.peer and not args.repo:
+        parser.error("use --peer only with --repo")
     if not __debug__ or not 6 <= args.rounds <= 10000:
         parser.error("enable assertions and select 6–10,000 rounds")
     with tempfile.TemporaryDirectory(prefix="lifeboat-trials-") as tmp:
@@ -300,6 +352,8 @@ def main():
         }
         if args.repo:
             report["git_project"] = real(args.repo.resolve(), root)
+        if args.peer:
+            report["resilience"] = resilience(args.repo.resolve(), args.peer.resolve(), root)
         print(json.dumps(report, indent=2))
         cases = report["whole_files"]
         errors = cases["missing_payload_detection"]

@@ -11,6 +11,7 @@ from .output import restore_bundle
 from .protocol import protocol_schema
 from .recovery import inventory_bundle, rescue
 from .replay import replay_recovery
+from .reserve import reserve
 from .salvage_zip import salvage
 from .verify import PROFILES
 from .verify import verify as _verify
@@ -26,6 +27,7 @@ __all__ = [
     "protocol_schema",
     "inventory_bundle",
     "rescue",
+    "reserve",
     "salvage",
     "replay_recovery",
     "verify_bundle",

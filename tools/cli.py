@@ -12,6 +12,7 @@ from . import (
     inventory_repository,
     replay_recovery,
     rescue,
+    reserve,
     restore_bundle,
     salvage,
     snapshot_repository,
@@ -62,6 +63,14 @@ def main(argv=None):
     r.add_argument("--expect", help="trusted inventory ID, required to write")
     r.add_argument("--output", help="create a new .lifeboat after full readback (default dry run)")
     r.add_argument("--details", action="store_true", help="include private path mappings")
+    reserve_parser = sub.add_parser(
+        "reserve", help="protect exposed files against a single lost backup"
+    )
+    reserve_parser.add_argument("inventory")
+    reserve_parser.add_argument("bundles", nargs="+", help="1–7 strict backups")
+    reserve_parser.add_argument("--expect", required=True, help="trusted inventory ID")
+    reserve_parser.add_argument("--output", help="new private reserve.lifeboat (default dry run)")
+    reserve_parser.add_argument("--details", action="store_true", help="show private exposed paths")
     salvage_parser = sub.add_parser(
         "salvage", help="match whole files in damaged backups or ordinary ZIPs"
     )
@@ -133,6 +142,15 @@ def main(argv=None):
             details=args.details,
         )
         success = report["status"] in ("ready", "recovered")
+    elif args.command == "reserve":
+        report = reserve(
+            args.inventory,
+            args.bundles,
+            expect=args.expect,
+            output=args.output,
+            details=args.details,
+        )
+        success = report["status"] in ("ready", "saved", "already-covered")
     elif args.command == "salvage":
         report = salvage(
             args.inventory,

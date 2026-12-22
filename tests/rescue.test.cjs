@@ -123,6 +123,37 @@ async function test(dir) {
   assert.equal(cli("inventory", browser).inventory_id, pin);
   assert.equal(summary.counts.remapped, 2);
   assert.equal(summary.execution, "not-run");
+  const reservePath = path.join(dir, "reserve.lifeboat");
+  const predicted = cli(
+    "reserve",
+    inventory,
+    ...paths.slice(1),
+    "--expect",
+    pin,
+    "--output",
+    reservePath,
+  );
+  const saved = await run(
+    "(async()=>{const target=await readReference(ref);let inputs; const plan=await planRecovery(target,donors,expected,{onSources:values=>{inputs=values}}); const spec=await prepareReserve(target,donors,inputs,plan);return buildReserve(target,donors,expected,plan,spec)})()",
+  );
+  assert.equal(saved.trials, predicted.loss_plans_verified);
+  assert.equal(saved.zip.size, predicted.archive_bytes);
+  context.protection = saved.zip;
+  const checked = await run("inspectDonor(protection,MAXTOTAL)");
+  assert.equal(checked.summary.inventory_id, predicted.reserve_inventory_id);
+  assert.equal(checked.summary.sensitive_files_included, true);
+  const safeguarded = await run(
+    "(async()=>planRecovery(await readReference(ref),[...donors,protection]))()",
+  );
+  assert.equal(safeguarded.survives_any_one_source_loss, true);
+  const filtering = await run(
+    "(async()=>{const items=(await verifyBundle(await readZip(protection,true))).files;return planPack(items,scan(items,'private'),false).keep.length})()",
+  );
+  assert.equal(filtering, 0);
+  const reassembled = await run(
+    "(async()=>planRecovery(await readReference(ref),[donors[0],protection]))()",
+  );
+  assert.equal(reassembled.status, "ready");
 }
 const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "lifeboat-wire-"));
 test(workspace)

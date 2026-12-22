@@ -173,7 +173,9 @@ def check_recovery(page, work):
     expect(page.locator("#mapping b")).to_have_count(0)
     expect(page.locator("#mapping")).to_contain_text("<b>name.md")
     expect(page.locator("#rescueDownload")).to_be_disabled()
+    expect(page.locator("#reserveCard")).to_be_visible()
     page.locator("#expected").fill("f" * 64)
+    expect(page.locator("#reserveDownload")).to_be_disabled()
     expect(page.locator("#rescueDownload")).to_be_disabled()
     expect(page.locator("#recoveryAction")).to_contain_text("不匹配")
     page.locator("#expected").fill(pin)
@@ -188,6 +190,20 @@ def check_recovery(page, work):
     replay = cli("replay", inventory, a, b, "--expect", pin, "--receipt", evidence, "--result", out)
     assert replay["plan"] == replay["result"] == "matched"
     assert b"name.md" not in evidence.read_bytes()
+    page.once("dialog", lambda dialog: dialog.accept())
+    extra = work / "reserve.lifeboat"
+    download(page, "#reserveDownload", extra, extra.name)
+    expect(page.locator("#reserveStatus")).to_contain_text("3 种情况下")
+    spec = cli("reserve", inventory, a, b, "--expect", pin)
+    assert cli("inventory", extra)["inventory_id"] == spec["reserve_inventory_id"]
+    repaired = cli(
+        "rescue", inventory, extra, b, "--expect", pin, "--output", work / "repeated.lifeboat"
+    )
+    assert repaired["readback"] == "passed"
+    page.locator("#donors").set_input_files(extra)
+    page.locator("#rescueRun").click()
+    expect(page.locator("#lossSummary")).to_contain_text("仍能恢复全部文件")
+    expect(page.locator("#reserveCard")).to_be_hidden()
     page.locator("#donorList button").first.click()
     expect(page.locator("#coverage")).to_be_hidden()
     page.locator("#donors").set_input_files(inventory)
@@ -231,6 +247,7 @@ def check_salvage(page, work, inventory, pin, known, project):
     run.click()
     expect(page.locator("#coverageTitle")).to_contain_text("3 / 3")
     expect(page.locator("#salvageSummary")).to_contain_text("完整性未经确认")
+    expect(page.locator("#reserveCard")).to_be_hidden()
     page.locator("#expected").fill("b" * 64)
     expect(page.locator("#coverage")).to_be_hidden()
     expect(page.locator("#rescueExport")).to_be_disabled()

@@ -7,7 +7,7 @@ identities. Input order, timestamps, ZIP encoding and archive names play no role
 from __future__ import annotations
 
 from collections import Counter
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -174,6 +174,23 @@ def publish_plan(output: Path, target: Inventory, plan: Plan, verified: dict[str
     publish_bundle(output, target, copy)
 
 
+@contextmanager
+def open_donors(bundles, *, limit=MAX_DONORS):
+    """Keep the verified handles open until the last output copy is checked."""
+    require(
+        isinstance(bundles, (tuple, list)) and 1 <= len(bundles) <= limit, "invalid source count"
+    )
+    donors, verified = [], {}
+    with ExitStack() as stack:
+        budget = ReadBudget(MAX_INPUT, MAX_PAYLOAD)
+        for path in bundles:
+            source = stack.enter_context(checked_bundle(Path(path), budget=budget))
+            inventory = Inventory.from_bundle(source)
+            verified.setdefault(inventory.files_id, source)
+            donors.append(inventory)
+        yield donors, verified, budget
+
+
 def rescue(inventory, bundles, *, expect=None, output=None, details=False) -> dict:
     """Plan without writing by default. Output needs an independently kept inventory ID."""
     report = base("lifeboat.rescue.v1")
@@ -185,18 +202,7 @@ def rescue(inventory, bundles, *, expect=None, output=None, details=False) -> di
         if expect is not None and expect != target.pin:
             return {**report, "status": "blocked", "stage": "trust", "code": "pin-mismatch"}
         stage = "verify-sources"
-        require(
-            isinstance(bundles, (tuple, list)) and 1 <= len(bundles) <= MAX_DONORS,
-            "expected one to eight sources",
-        )
-        donors, verified = [], {}
-        with ExitStack() as stack:
-            budget = ReadBudget(MAX_INPUT, MAX_PAYLOAD)
-            for path in bundles:
-                source = stack.enter_context(checked_bundle(Path(path), budget=budget))
-                inventory = Inventory.from_bundle(source)
-                verified.setdefault(inventory.files_id, source)
-                donors.append(inventory)
+        with open_donors(bundles) as (donors, verified, _):
             stage = "plan"
             plan = solve(target, donors)
             report = plan.report(details)

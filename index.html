@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kAj1vNSmrtex6fFU771Da+UHL53DGQNzE3iJN1u5ylo='; style-src 'sha256-fCMJwxdDWCKYnKHV0xKmCngdzeQjjJJmqhkB7+qmbfI='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Zqh7fhIZB9ej5+EiwijjIRG0r/hn2zlce25Kh4TLE4c='; style-src 'sha256-fCMJwxdDWCKYnKHV0xKmCngdzeQjjJJmqhkB7+qmbfI='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -1269,6 +1269,13 @@ footer a {
           <button id="rescueExport">下载验证报告</button>
         </div>
         <p id="recoveryAction" role="status"></p>
+        <div class="box" id="reserveCard" hidden>
+          <h3>保护只有一份的文件</h3>
+          <p id="reserveInfo"></p>
+          <p>把备用包单独存到另一台设备。丢失一份备份后，使用原始清单、其余备份和备用包恢复。备用包未加密，不能单独替代完整项目。</p>
+          <button id="reserveDownload" disabled>复核并下载备用包</button>
+          <div class="notice" id="reserveStatus" role="status"></div>
+        </div>
         <h3>文件去向</h3>
         <ul class="files" id="mapping"></ul>
         <h3>如果少一份备份</h3>
@@ -1633,6 +1640,7 @@ async function sha256(bytes) {
 
 const secretPattern =
   /-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})|(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)["']?\s{0,16}[:=]\s{0,16}["']?[A-Za-z0-9_+/=.-]{12}/i;
+const reservePath = /(^|\/)lifeboat-reserve-[0-9]+\//i;
 const secretName =
   /(^|\/)(\.env(?:\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.netrc|\.pypirc|id_rsa|id_ed25519|credentials(?:\.[^/]+)?|secrets(?:\.[^/]+)?|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision))$/i;
 function planPack(files, r, include) {
@@ -1643,7 +1651,8 @@ function planPack(files, r, include) {
     let reason = excluded.test(f.path)
       ? "generated-or-dependency"
       : !include &&
-          (secretName.test(f.path) ||
+          (reservePath.test(f.path) ||
+            secretName.test(f.path) ||
             sensitive.has(f.path) ||
             (f.text !== null && secretPattern.test(f.text)) ||
             f.note ||
@@ -2714,9 +2723,7 @@ async function planRecovery(
   target,
   archives,
   expected = "",
-  progress = () => {},
-  collect = null,
-  salvage = false,
+  { progress = () => {}, collect = null, salvage = false, onSources = null } = {},
 ) {
   if (salvage && !expected) throw Error("抢救模式必须先输入单独保存的清单编号。");
   if (expected && expected !== target.summary.inventory_id)
@@ -2746,6 +2753,7 @@ async function planRecovery(
     remaining -= salvage ? donor.payload : donor.summary.bytes;
     donors.push(donor);
   }
+  if (onSources) onSources(donors);
   const report = {
     ...(await solveRecovery(target, donors, state.observed)),
     pin_checked: Boolean(expected),
@@ -2761,11 +2769,11 @@ async function planRecovery(
     : report;
 }
 
-async function rebuildRecovery(target, archives, expected, preview, progress) {
+async function recheckSelection(target, archives, expected, preview, progress, mapping) {
   if (!expected || target.summary.inventory_id !== expected || preview.status !== "ready")
     throw Error("恢复前需要内容齐全，并核对单独保存的清单编号。");
   const requests = new Map();
-  for (const m of preview.mapping) {
+  for (const m of mapping) {
     if (!requests.has(m.source)) requests.set(m.source, new Set());
     requests.get(m.source).add(m.path);
   }
@@ -2776,16 +2784,29 @@ async function rebuildRecovery(target, archives, expected, preview, progress) {
     for (const f of files) if (requests.get(key).has(f.path)) selected.set(f.path, f.bytes.slice()); // release an archive's backing buffer
     recovered.set(key, selected);
   }
-  const report = await planRecovery(
+  let sources;
+  const report = await planRecovery(target, archives, expected, {
+    progress,
+    collect,
+    salvage: preview.schema === "lifeboat.salvage.v1",
+    onSources: (values) => {
+      sources = values;
+    },
+  });
+  if (report.plan_id !== preview.plan_id || report.status !== "ready")
+    throw Error("备份内容已变化，请重新检查。");
+  return { recovered, report, sources };
+}
+
+async function rebuildRecovery(target, archives, expected, preview, progress) {
+  const { recovered, report } = await recheckSelection(
     target,
     archives,
     expected,
+    preview,
     progress,
-    collect,
-    preview.schema === "lifeboat.salvage.v1",
+    preview.mapping,
   );
-  if (report.plan_id !== preview.plan_id || report.status !== "ready")
-    throw Error("备份内容已变化，请重新检查。");
   const manifest = {
     schema: "lifeboat.bundle.v1",
     name: "Recovered project",
@@ -2836,6 +2857,112 @@ async function recoveryExample() {
     "older.lifeboat",
   );
   return { target, archives: [a, b], expected: target.summary.inventory_id };
+}
+
+// An additional private bundle that protects every content key occurring
+// in only one distinct logical source. See tools/reserve.py for the SDK.
+async function prepareReserve(target, archives, donors, plan) {
+  if (
+    plan.schema !== "lifeboat.rescue.v1" ||
+    plan.status !== "ready" ||
+    plan.survives_any_one_source_loss ||
+    archives.length >= MAX_SOURCES
+  )
+    return null;
+  const counts = new Map(),
+    roots = new Set();
+  const distinct = new Map(donors.map((d) => [d.summary.files_id, d]));
+  for (const d of distinct.values()) {
+    const keys = new Set();
+    for (const file of d.data.files) {
+      roots.add(file.path.split("/")[0]);
+      keys.add(contentKey(file));
+    }
+    for (const key of keys) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const wanted = new Map();
+  let exposed = 0;
+  target.data.files.forEach((file, i) => {
+    const key = contentKey(file);
+    if (counts.get(key) === 1) {
+      exposed++;
+      wanted.set(key, { file, choice: plan.mapping[i] });
+    }
+  });
+  let index = 0;
+  while (roots.has("lifeboat-reserve-" + index)) index++;
+  const unique = [...wanted.values()].sort(
+    (a, b) => a.file.bytes - b.file.bytes || comparePath(a.file.sha256, b.file.sha256),
+  );
+  const files = unique.map(({ file }, n) => ({
+    path: "lifeboat-reserve-" + index + "/" + String(n).padStart(4, "0") + ".bin",
+    bytes: file.bytes,
+    sha256: file.sha256,
+  }));
+  const manifest = {
+    schema: "lifeboat.bundle.v1",
+    name: "Lifeboat reserve (partial, use with the original inventory)",
+    sensitiveFilesIncluded: true,
+    files,
+    omitted: [],
+  };
+  const expected = await referenceFromBundle(manifest);
+  const meta = enc.encode(JSON.stringify(manifest));
+  // Stored ZIP entries have a 30-byte local header and a 46-byte directory
+  // entry. Both include the name. Our writer has no extra fields or comments.
+  const size =
+    22 +
+    76 +
+    2 * "lifeboat.json".length +
+    meta.length +
+    files.reduce(
+      (total, f) => total + 76 + 2 * enc.encode("project/" + f.path).length + f.bytes,
+      0,
+    );
+  if (
+    archives.reduce((n, f) => n + f.size, size) > 2 * MAXBUNDLE ||
+    donors.reduce((n, d) => n + d.summary.bytes, expected.summary.bytes) > 2 * MAXTOTAL
+  )
+    return null;
+  return { expected, meta, size, exposed, mapping: unique.map((e) => e.choice) };
+}
+
+async function buildReserve(target, archives, expected, preview, spec, progress) {
+  if (!spec || preview.schema !== "lifeboat.rescue.v1") throw Error("此恢复计划无法生成备用包。");
+  const { recovered, report, sources } = await recheckSelection(
+    target,
+    archives,
+    expected,
+    preview,
+    progress,
+    spec.mapping,
+  );
+  const checked = await prepareReserve(target, archives, sources, report);
+  if (!checked || checked.expected.summary.inventory_id !== spec.expected.summary.inventory_id)
+    throw Error("原备份已经改变，请重新检查。");
+  const zip = writeZip([
+    { path: "lifeboat.json", bytes: checked.meta },
+    ...checked.mapping.map((m, i) => ({
+      path: "project/" + checked.expected.data.files[i].path,
+      bytes: recovered.get(m.source).get(m.path),
+    })),
+  ]);
+  recovered.clear();
+  const verified = await inspectDonor(zip, MAXTOTAL);
+  const groups = new Map(sources.map((s) => [s.summary.files_id, s]));
+  if (
+    groups.has(verified.summary.files_id) ||
+    verified.summary.inventory_id !== checked.expected.summary.inventory_id ||
+    zip.size !== checked.size
+  )
+    throw Error("备用包复核失败。");
+  groups.set(verified.summary.files_id, verified);
+  for (const id of groups.keys()) {
+    const left = [...groups.values()].filter((s) => s.summary.files_id !== id);
+    if ((await solveRecovery(target, left)).status !== "ready")
+      throw Error("缺少一份备份时仍无法恢复。");
+  }
+  return { zip, trials: groups.size };
 }
 
 // Bind browser controls
@@ -2894,6 +3021,10 @@ function render(r, manifest = null) {
   $("exactInfo").textContent = manifest
     ? "包含救生包中的全部 " + sourceFiles.length + " 个文件。原清单的排除项无法找回。"
     : "";
+  if (manifest && sourceFiles.some((f) => reservePath.test(f.path))) {
+    $("exactInfo").textContent =
+      "这是备用包，可能只含部分文件。请在“多包恢复”中配合原始项目清单和其他备份使用。";
+  }
   $("restore").textContent = manifest ? "原样恢复为 ZIP" : "恢复为普通 ZIP";
   $("restore").classList.toggle("primary", Boolean(manifest));
   $(manifest ? "exactActions" : "packActions").append($("restore"));
@@ -3313,6 +3444,8 @@ let referenceFile = null,
   preview = null;
 function invalidateRecovery() {
   preview = null;
+  $("reserveCard").hidden = $("reserveDownload").disabled = true;
+  $("reserveStatus").textContent = "";
   $("coverage").hidden = true;
   $("rescue").classList.remove("active-work");
   $("rescueDownload").disabled = true;
@@ -3408,6 +3541,7 @@ function updateGate() {
   const button = $("rescueDownload");
   button.disabled = busy || !complete || !checked;
   button.hidden = !complete;
+  $("reserveDownload").disabled = busy || !preview.reserve || !checked;
   $("recoveryAction").textContent = !complete
     ? "请补充其他备份后再检查。"
     : !checked
@@ -3425,10 +3559,21 @@ $("expected").oninput = updateGate;
 function progressText(i, total) {
   $("rescueStatus").textContent = "正在校验第 " + i + " / " + total + " 份备份…";
 }
-function showRecovery(target, report, donorIds) {
+function showRecovery(target, report, donorIds, reserve) {
   const { counts: c } = report,
     complete = report.status === "ready";
-  preview = { target, report };
+  preview = { target, report, reserve };
+  $("reserveCard").hidden = !reserve;
+  if (reserve) {
+    $("reserveInfo").textContent =
+      reserve.exposed +
+      " 个文件仅在一份备份中可用。单独保存 " +
+      reserve.expected.summary.files +
+      " 份不同内容，备用包共 " +
+      reserve.size.toLocaleString("zh-CN") +
+      " 字节。" +
+      (reserve.size >= target.summary.bytes ? "对这个项目，直接多存一份完整恢复包也很合适。" : "");
+  }
   $("coverageTitle").textContent =
     "可找回 " + report.available_files + " / " + report.target.files + " 个文件";
   $("coverageTag").textContent = complete ? "文件已齐全" : "还需补充";
@@ -3502,6 +3647,7 @@ function showRecovery(target, report, donorIds) {
 async function runRecovery(mode = "plan") {
   if (busy) return;
   if (mode === "download" && (!preview || $("rescueDownload").disabled)) return;
+  if (mode === "reserve" && (!preview || $("reserveDownload").disabled)) return;
   busy = true;
   const controls = [
     ...document.querySelectorAll(
@@ -3512,6 +3658,24 @@ async function runRecovery(mode = "plan") {
   $("rescueDownload").disabled = $("rescueExport").disabled = true;
   let saved = false;
   try {
+    if (mode === "reserve") {
+      if (!confirm("备用包包含未加密的原始文件内容。确定保存在另一处私人存储中？")) return;
+      const result = await buildReserve(
+        preview.target,
+        archives,
+        expectedPin(),
+        { ...preview.report, status: "ready" },
+        preview.reserve,
+        progressText,
+      );
+      download(result.zip, "application/zip", "reserve.lifeboat");
+      $("reserveStatus").textContent =
+        "备用包复核通过。模拟逐份丢失，" +
+        result.trials +
+        " 种情况下仍可找回全部文件。请将其单独保存。";
+      $("rescueStatus").textContent = "备用包已生成。";
+      return;
+    }
     if (mode === "download") {
       if (
         preview.target.data.sensitiveFilesIncluded &&
@@ -3544,16 +3708,21 @@ async function runRecovery(mode = "plan") {
       redrawSelections();
     }
     const target = example?.target || (await readReference(referenceFile));
-    const ids = [];
-    const plan = await planRecovery(
+    let donors;
+    const plan = await planRecovery(target, archives, expectedPin(), {
+      progress: progressText,
+      onSources: (values) => {
+        donors = values;
+      },
+      salvage: $("salvageMode").checked,
+    });
+    const reserve = await prepareReserve(target, archives, donors, plan);
+    showRecovery(
       target,
-      archives,
-      expectedPin(),
-      progressText,
-      (key) => ids.push(key),
-      $("salvageMode").checked,
+      plan,
+      donors.map((d) => d.summary.files_id),
+      reserve,
     );
-    showRecovery(target, plan, ids);
     if (!$("rescue").hidden) $("coverage").scrollIntoView({ block: "nearest" });
   } catch (error) {
     invalidateRecovery();
@@ -3571,6 +3740,7 @@ async function runRecovery(mode = "plan") {
 $("rescueRun").onclick = () => runRecovery();
 $("rescueDemo").onclick = () => runRecovery("example");
 $("addExample").onclick = () => runRecovery("add");
+$("reserveDownload").onclick = () => runRecovery("reserve");
 $("rescueDownload").onclick = () => runRecovery("download");
 $("rescueExport").onclick = () => {
   if (!preview || busy) return;

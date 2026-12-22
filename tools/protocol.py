@@ -3,7 +3,7 @@
 import json
 from importlib.resources import files
 
-SCHEMAS = ("contract", "drill", "inventory", "recovery")
+SCHEMAS = ("contract", "drill", "inventory", "recovery", "reserve")
 
 
 def protocol_schema(name: str) -> dict:

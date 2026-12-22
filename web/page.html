@@ -192,6 +192,13 @@
           <button id="rescueExport">下载验证报告</button>
         </div>
         <p id="recoveryAction" role="status"></p>
+        <div class="box" id="reserveCard" hidden>
+          <h3>保护只有一份的文件</h3>
+          <p id="reserveInfo"></p>
+          <p>把备用包单独存到另一台设备。丢失一份备份后，使用原始清单、其余备份和备用包恢复。备用包未加密，不能单独替代完整项目。</p>
+          <button id="reserveDownload" disabled>复核并下载备用包</button>
+          <div class="notice" id="reserveStatus" role="status"></div>
+        </div>
         <h3>文件去向</h3>
         <ul class="files" id="mapping"></ul>
         <h3>如果少一份备份</h3>

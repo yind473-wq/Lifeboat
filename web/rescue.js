@@ -270,9 +270,7 @@ async function planRecovery(
   target,
   archives,
   expected = "",
-  progress = () => {},
-  collect = null,
-  salvage = false,
+  { progress = () => {}, collect = null, salvage = false, onSources = null } = {},
 ) {
   if (salvage && !expected) throw Error("抢救模式必须先输入单独保存的清单编号。");
   if (expected && expected !== target.summary.inventory_id)
@@ -302,6 +300,7 @@ async function planRecovery(
     remaining -= salvage ? donor.payload : donor.summary.bytes;
     donors.push(donor);
   }
+  if (onSources) onSources(donors);
   const report = {
     ...(await solveRecovery(target, donors, state.observed)),
     pin_checked: Boolean(expected),
@@ -317,11 +316,11 @@ async function planRecovery(
     : report;
 }
 
-async function rebuildRecovery(target, archives, expected, preview, progress) {
+async function recheckSelection(target, archives, expected, preview, progress, mapping) {
   if (!expected || target.summary.inventory_id !== expected || preview.status !== "ready")
     throw Error("恢复前需要内容齐全，并核对单独保存的清单编号。");
   const requests = new Map();
-  for (const m of preview.mapping) {
+  for (const m of mapping) {
     if (!requests.has(m.source)) requests.set(m.source, new Set());
     requests.get(m.source).add(m.path);
   }
@@ -332,16 +331,29 @@ async function rebuildRecovery(target, archives, expected, preview, progress) {
     for (const f of files) if (requests.get(key).has(f.path)) selected.set(f.path, f.bytes.slice()); // release an archive's backing buffer
     recovered.set(key, selected);
   }
-  const report = await planRecovery(
+  let sources;
+  const report = await planRecovery(target, archives, expected, {
+    progress,
+    collect,
+    salvage: preview.schema === "lifeboat.salvage.v1",
+    onSources: (values) => {
+      sources = values;
+    },
+  });
+  if (report.plan_id !== preview.plan_id || report.status !== "ready")
+    throw Error("备份内容已变化，请重新检查。");
+  return { recovered, report, sources };
+}
+
+async function rebuildRecovery(target, archives, expected, preview, progress) {
+  const { recovered, report } = await recheckSelection(
     target,
     archives,
     expected,
+    preview,
     progress,
-    collect,
-    preview.schema === "lifeboat.salvage.v1",
+    preview.mapping,
   );
-  if (report.plan_id !== preview.plan_id || report.status !== "ready")
-    throw Error("备份内容已变化，请重新检查。");
   const manifest = {
     schema: "lifeboat.bundle.v1",
     name: "Recovered project",

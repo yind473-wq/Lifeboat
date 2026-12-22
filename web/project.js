@@ -53,6 +53,10 @@ function render(r, manifest = null) {
   $("exactInfo").textContent = manifest
     ? "包含救生包中的全部 " + sourceFiles.length + " 个文件。原清单的排除项无法找回。"
     : "";
+  if (manifest && sourceFiles.some((f) => reservePath.test(f.path))) {
+    $("exactInfo").textContent =
+      "这是备用包，可能只含部分文件。请在“多包恢复”中配合原始项目清单和其他备份使用。";
+  }
   $("restore").textContent = manifest ? "原样恢复为 ZIP" : "恢复为普通 ZIP";
   $("restore").classList.toggle("primary", Boolean(manifest));
   $(manifest ? "exactActions" : "packActions").append($("restore"));
