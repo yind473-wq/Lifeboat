@@ -1,0 +1,39 @@
+{
+  "schema": "lifeboat.drill.v1",
+  "execution": "not-run",
+  "authenticity": "not-established",
+  "mode": "roundtrip",
+  "project_zip_readback": "passed",
+  "contract_pin_checked": true,
+  "fail_on_omissions": true,
+  "scope": "committed-git-blobs-only",
+  "commit": "fd4a00f8a74c93ace87f94fcc10537d0a8ef5d4f",
+  "policy": "lifeboat.git-retention.v2",
+  "inventory_id": "cb5086a04288f1de0945f787b474b917590f777035853406179644a2dcb5e698",
+  "files_id": "07de873591d6d0a59f51a3e334ee4a04a0841df206e58cd2750c402db73f43df",
+  "files": 116,
+  "bytes": 736244,
+  "omitted": 0,
+  "sensitive_files_included": false,
+  "exclusions": {},
+  "executable_modes_not_preserved": 0,
+  "comparison": {
+    "exact": 116,
+    "missing": 0,
+    "different": 0,
+    "extra": 0,
+    "same_omissions": true,
+    "same_sensitive_flag": true,
+    "matches": true
+  },
+  "observed_inventory_id": "cb5086a04288f1de0945f787b474b917590f777035853406179644a2dcb5e698",
+  "contract": {
+    "contract_id": "624bdbc1b32ba13af7e6b071e6340e76122604671929232b85e3d627098bae1a",
+    "status": "passed",
+    "entrypoints": 3,
+    "required_files": 52,
+    "unavailable": 0,
+    "affected_entrypoints": 0
+  },
+  "status": "passed"
+}
