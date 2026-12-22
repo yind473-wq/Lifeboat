@@ -1,0 +1,70 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from test_archive import write_bundle
+
+from tools import drill_repository, inventory_bundle, protocol_schema, rescue, salvage
+from tools.cli import main
+from tools.protocol import SCHEMAS
+
+try:
+    from jsonschema import Draft202012Validator
+except ImportError:
+    Draft202012Validator = None
+
+
+class ProtocolTests(unittest.TestCase):
+    def test_schema_resources_and_cli(self):
+        for name in SCHEMAS:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(main(["schema", name]), 0)
+            schema = protocol_schema(name)
+            self.assertEqual(json.loads(out.getvalue()), schema)
+            self.assertEqual(schema["$id"], f"urn:lifeboat:{name}:v1")
+        with self.assertRaises(ValueError):
+            protocol_schema("../../unrelated")
+
+    @unittest.skipIf(
+        Draft202012Validator is None, "install development jsonschema to check all documents"
+    )
+    def test_real_receipts_validate_and_impossible_claims_do_not(self):
+        assert Draft202012Validator
+        validators = {}
+        for name in SCHEMAS:
+            schema = protocol_schema(name)
+            Draft202012Validator.check_schema(schema)
+            validators[name] = Draft202012Validator(schema)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            bundle = write_bundle(root / "sample", {"a": b"1", "b": b"2"})
+            one = write_bundle(root / "subset", {"a": b"1"})
+            inv = root / "reference.json"
+            pin = inventory_bundle(bundle, output=inv)["inventory_id"]
+            data = json.loads(inv.read_bytes())
+            validators["inventory"].validate(data)
+            for path in ("../a", "dir/../f", "a\\b", "/root", "a/./b"):
+                bad = {**data, "files": [dict(data["files"][0], path=path)]}
+                self.assertFalse(validators["inventory"].is_valid(bad))
+            for method in (rescue, salvage):
+                for inputs in ([bundle], [one], [root / "absent"]):
+                    r = method(inv, inputs, expect=pin, details=True)
+                    validators["recovery"].validate(r)
+                r = method(inv, [bundle], expect=pin, output=root / method.__name__)
+                validators["recovery"].validate(r)
+                for invalid in (
+                    dict(r, pin_checked=False),
+                    dict(r, execution="passed"),
+                    dict(r, status="incomplete"),
+                    dict(r, readback="not-run"),
+                ):
+                    self.assertFalse(validators["recovery"].is_valid(invalid))
+            validators["drill"].validate(drill_repository(root / "absent"))
+        repository = Path(__file__).resolve().parents[1]
+        for example in (repository / "examples").glob("*.contract.json"):
+            validators["contract"].validate(json.loads(example.read_bytes()))
+        if (repository / ".git").exists():
+            validators["drill"].validate(drill_repository(repository))

@@ -8,6 +8,7 @@ from .capture import inventory_repository, snapshot_repository
 from .drill import drill_repository
 from .handoff import check as _check
 from .output import restore_bundle
+from .protocol import protocol_schema
 from .recovery import inventory_bundle, rescue
 from .replay import replay_recovery
 from .salvage_zip import salvage
@@ -22,6 +23,7 @@ __all__ = [
     "vite_contract",
     "inventory_repository",
     "restore_bundle",
+    "protocol_schema",
     "inventory_bundle",
     "rescue",
     "salvage",

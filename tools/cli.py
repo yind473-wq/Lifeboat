@@ -19,6 +19,7 @@ from . import (
     verify_handoff,
     vite_contract,
 )
+from .protocol import SCHEMAS, protocol_schema
 from .verify import PROFILES
 
 
@@ -26,6 +27,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="lifeboat", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
+    schema = sub.add_parser("schema", help="print a bundled JSON Schema Draft 2020-12 document")
+    schema.add_argument("name", choices=SCHEMAS)
     i = sub.add_parser("inventory", help="record a known-good bundle and keep its ID separately")
     source = i.add_mutually_exclusive_group(required=True)
     source.add_argument("bundle", nargs="?")
@@ -95,7 +98,10 @@ def main(argv=None):
     e.add_argument("--image", required=True)
     e.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args(argv)
-    if args.command == "inventory":
+    if args.command == "schema":
+        report = protocol_schema(args.name)
+        success = True
+    elif args.command == "inventory":
         if args.repo is not None:
             report = inventory_repository(args.repo, output=args.output, details=args.details)
         else:
