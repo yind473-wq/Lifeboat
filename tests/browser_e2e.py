@@ -1,5 +1,7 @@
 """Exercise the real web UI, downloads and local-only processing in Playwright."""
+
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -8,9 +10,11 @@ import threading
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
+
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -27,14 +31,19 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+
 def fixture(path, changed=False):
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        z.writestr("index.html", '<img src="assets/icon.png"><img src="https://example.invalid/remote.png">')
+        z.writestr(
+            "index.html",
+            '<img src="assets/icon.png"><img src="https://example.invalid/remote.png">',
+        )
         z.writestr("README.md", "# Updated" if changed else "# Original")
         z.writestr("中文/说明.txt", "测试")
         z.writestr(".env", "API_KEY=" + "synthetic-fixture-only")
         if not changed:
             z.writestr("assets/icon.png", bytes([0, 255, 127, 3]))
+
 
 def download(page, selector, path, expected):
     with page.expect_download(timeout=30000) as info:
@@ -43,16 +52,23 @@ def download(page, selector, path, expected):
     assert result.suggested_filename == expected, result.suggested_filename
     result.save_as(path)
 
+
 def verify(path):
-    p = subprocess.run([sys.executable, str(ROOT/"tools/verify.py"), str(path)],
-                       check=True, capture_output=True, text=True)
+    p = subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify.py"), str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     r = json.loads(p.stdout)
     assert r["integrity"]["status"] == "passed"
     assert r["execution"]["status"] == "not-run"
 
+
 def expect_counts(preview, kept, omitted):
     expect(preview).to_contain_text(f"保留 {kept} 个文件")
     expect(preview).to_contain_text(f"排除 {omitted} 个文件")
+
 
 def check_empty_backup(page, work):
     source = work / "excluded.zip"
@@ -93,6 +109,107 @@ def check_empty_backup(page, work):
             expect(page.locator("#bundle")).to_be_disabled()
             expect(page.locator("#restore")).to_be_disabled()
 
+
+def cli(*args):
+    run = subprocess.run(
+        [sys.executable, "-m", "tools", *map(str, args)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(run.stdout)
+
+
+def make_bundle(path, content, private=False):
+    rows = [
+        {"path": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        for name, raw in content.items()
+    ]
+    meta = {
+        "schema": "lifeboat.bundle.v1",
+        "sensitiveFilesIncluded": private,
+        "files": rows,
+        "omitted": [],
+    }
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("lifeboat.json", json.dumps(meta))
+        for name, raw in content.items():
+            archive.writestr("project/" + name, raw)
+
+
+def check_recovery(page, work):
+    page.locator('nav a[href="#rescue"]').click()
+    for name in ("#reference", "#donors"):
+        assert not page.locator(name).get_attribute("accept")
+    page.locator("#rescueDemo").click()
+    expect(page.locator("#coverageTitle")).to_contain_text("2 / 4")
+    expect(page.locator("#rescueDownload")).to_be_hidden()
+    page.locator("#addExample").click()
+    expect(page.locator("#coverageTitle")).to_contain_text("4 / 4")
+    expect(page.locator("#mapping")).to_contain_text("legacy.css")
+    example = work / "example.lifeboat"
+    download(page, "#rescueDownload", example, "recovered.lifeboat")
+    assert cli("inventory", example)["inventory_id"] == page.locator("#expected").input_value()
+    page.locator("#resetRescue").click()
+    expect(page.locator("#coverage")).to_be_hidden()
+    files = {"dist/app.js": b"unchanged", "图/<b>name.md": b"notes", "data.dat": b"\0\xff"}
+    known = work / "known.lifeboat"
+    a, b = work / "one.lifeboat", work / "two.lifeboat"
+    make_bundle(known, files)
+    make_bundle(a, {"dist/app.js": b"unchanged", "data.dat": b"wrong"})
+    make_bundle(b, {"图/<b>name.md": b"notes", "other": b"\0\xff"})
+    inventory = work / "expected.json"
+    pin = cli("inventory", known, "--output", inventory)["inventory_id"]
+    page.locator("#reference").set_input_files(inventory)
+    page.locator("#donors").set_input_files(a)
+    page.locator("#rescueRun").click()
+    expect(page.locator("#coverageTitle")).to_contain_text("1 / 3")
+    page.locator("#donors").set_input_files(b)
+    expect(page.locator("#coverage")).to_be_hidden()
+    expect(page.locator("#rescueExport")).to_be_disabled()
+    page.locator("#rescueRun").click()
+    expect(page.locator("#coverageTitle")).to_contain_text("3 / 3")
+    expect(page.locator("#mapping b")).to_have_count(0)
+    expect(page.locator("#mapping")).to_contain_text("<b>name.md")
+    expect(page.locator("#rescueDownload")).to_be_disabled()
+    page.locator("#expected").fill("f" * 64)
+    expect(page.locator("#rescueDownload")).to_be_disabled()
+    expect(page.locator("#recoveryAction")).to_contain_text("不匹配")
+    page.locator("#expected").fill(pin)
+    for i in range(2):
+        out = work / f"rescue-{i}.lifeboat"
+        download(page, "#rescueDownload", out, "recovered.lifeboat")
+        assert cli("inventory", out)["inventory_id"] == pin
+    evidence = work / "evidence.json"
+    download(page, "#rescueExport", evidence, "lifeboat-rescue.json")
+    summary = cli("rescue", inventory, b, a, "--expect", pin, "--output", work / "cli.lifeboat")
+    assert json.loads(evidence.read_bytes()) == summary
+    assert b"name.md" not in evidence.read_bytes()
+    page.locator("#donorList button").first.click()
+    expect(page.locator("#coverage")).to_be_hidden()
+    page.locator("#donors").set_input_files(inventory)
+    page.locator("#rescueRun").click()
+    expect(page.locator("#rescueStatus")).to_contain_text("检查未通过")
+    expect(page.locator("#rescueExport")).to_be_disabled()
+    page.locator('nav a[href="#backup"]').click()
+    page.locator("#zip").set_input_files(out)
+    expect(page.locator("#status")).to_contain_text("救生包验证与静态检查完成")
+    expect(page.locator("#inventoryId")).to_have_text(pin)
+    saved = work / "back.json"
+    download(page, "#inventory", saved, "inventory.json")
+    assert json.loads(saved.read_bytes()) == json.loads(inventory.read_bytes())
+    project = work / "restored-exact.zip"
+    download(page, "#restore", project, "restored-project.zip")
+    with zipfile.ZipFile(project) as archive:
+        assert {p: archive.read(p) for p in archive.namelist()} == files
+    assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
+    page.locator("#openGuide").click()
+    expect(page.locator("#guide")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#guide")).to_be_hidden()
+
+
 def check_demo(page, work):
     expect(page.locator("#status")).to_contain_text("等待导入")
     page.locator("#demo").click()
@@ -102,6 +219,7 @@ def check_demo(page, work):
     demo = work / "project.lifeboat"
     download(page, "#bundle", demo, demo.name)
     verify(demo)
+    expect(page.locator("#inventoryId")).to_have_text(cli("inventory", demo)["inventory_id"])
     page.locator("#zip").set_input_files(str(demo))
     expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
     # An intact archive cannot supply assets missing from the original.
@@ -112,6 +230,7 @@ def check_demo(page, work):
         assert sorted(z.namelist()) == ["README.md", "index.html", "package.json", "src/main.ts"]
         assert b"assets/missing.png" in z.read("index.html")
     return restored_demo
+
 
 def check_transfer_import(page, transfer, original):
     # The exported ZIP was renamed to transfer.zip. Detect it by its contents.
@@ -142,6 +261,7 @@ def check_transfer_import(page, transfer, original):
     expect(page.locator("#status")).to_contain_text("导入失败")
     expect(page.locator("#result")).to_be_hidden()
 
+
 def check_offline_download(browser, html, work, settings):
     # Keep the standalone HTML separate from the source checkout and fixtures.
     work.mkdir()
@@ -164,25 +284,29 @@ def check_offline_download(browser, html, work, settings):
     try:
         page.goto(app.as_uri())
         check_demo(page, work)
+        check_recovery(page, work)
         assert not network, network
         assert not errors, errors
     finally:
         context.close()
 
+
 def test(browser_type, origin, work, mobile):
     browser = browser_type.launch()
     settings = {"accept_downloads": True}
     if mobile:
-        settings.update(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+        settings.update(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     check_offline_download(browser, ROOT / "index.html", work / "离线 demo", settings)
     context = browser.new_context(**settings)
     external, errors = [], []
+
     def route(r):
         if r.request.url.startswith(origin + "/"):
             r.continue_()
         else:
             external.append(r.request.url)
             r.abort()
+
     context.route("**/*", route)
     page = context.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -204,52 +328,60 @@ def test(browser_type, origin, work, mobile):
 
     check_empty_backup(page, work)
 
-    old_zip, new_zip = work/"old.zip", work/"new.zip"
-    old, new = work/"old.lifeboat", work/"new.lifeboat"
+    old_zip, new_zip = work / "old.zip", work / "new.zip"
+    old, new = work / "old.lifeboat", work / "new.lifeboat"
     fixture(old_zip)
     fixture(new_zip, True)
 
     page.locator("#zip").set_input_files(str(old_zip))
     expect(page.locator("#status")).to_contain_text("静态检查完成", timeout=30000)
-    download(page,"#bundle",old,"project.lifeboat")
+    download(page, "#bundle", old, "project.lifeboat")
     verify(old)
     with zipfile.ZipFile(old) as z:
         assert "project/.env" not in z.namelist()
         assert "project/中文/说明.txt" in z.namelist()
-        assert z.read("project/assets/icon.png") == bytes([0,255,127,3])
+        assert z.read("project/assets/icon.png") == bytes([0, 255, 127, 3])
     # A private backup opt-in must never change the shared handoff archive.
     page.locator("#includeSecrets").check()
     expect_counts(page.locator("#packPreview"), 5, 0)
     expect(page.locator("#packOmissions")).to_be_hidden()
     expect_counts(page.locator("#transferPreview"), 4, 1)
     page.locator("#ctx-goal").fill("Continue the synthetic fixture")
-    transfer = work/"transfer.zip"
-    download(page,"#transfer",transfer,"lifeboat-transfer.zip")
+    transfer = work / "transfer.zip"
+    download(page, "#transfer", transfer, "lifeboat-transfer.zip")
     with zipfile.ZipFile(transfer) as z:
-        assert set(z.namelist()) == {"project.lifeboat","handoff.json","HANDOFF.md"}
-        (work/"project.lifeboat").write_bytes(z.read("project.lifeboat"))
-        (work/"handoff.json").write_bytes(z.read("handoff.json"))
+        assert set(z.namelist()) == {"project.lifeboat", "handoff.json", "HANDOFF.md"}
+        (work / "project.lifeboat").write_bytes(z.read("project.lifeboat"))
+        (work / "handoff.json").write_bytes(z.read("handoff.json"))
     with zipfile.ZipFile(work / "project.lifeboat") as z:
         assert "project/.env" not in z.namelist()
         assert "project/index.html" in z.namelist()
-    subprocess.run([sys.executable,str(ROOT/"tools/handoff.py"),
-                    str(work/"project.lifeboat"),str(work/"handoff.json")],check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools/handoff.py"),
+            str(work / "project.lifeboat"),
+            str(work / "handoff.json"),
+        ],
+        check=True,
+    )
 
     page.locator("#zip").set_input_files(str(old))
     expect(page.locator("#status")).to_contain_text("救生包验证与静态检查完成")
     expect(page.locator("#includeSecrets")).not_to_be_checked()
     expect_counts(page.locator("#packPreview"), 4, 0)
     expect(page.locator("#packOmissions")).to_be_hidden()
-    restored = work/"restored.zip"
-    download(page,"#restore",restored,"restored-project.zip")
+    restored = work / "restored.zip"
+    download(page, "#restore", restored, "restored-project.zip")
     with zipfile.ZipFile(restored) as z:
-        assert z.read("assets/icon.png") == bytes([0,255,127,3])
+        assert z.read("assets/icon.png") == bytes([0, 255, 127, 3])
 
     check_transfer_import(page, transfer, old_zip)
 
     page.locator("#zip").set_input_files(str(new_zip))
     expect(page.locator("#status")).to_contain_text("静态检查完成")
-    download(page,"#bundle",new,"project.lifeboat")
+    download(page, "#bundle", new, "project.lifeboat")
+    page.locator('nav a[href="#compare"]').click()
     # set_input_files bypasses the native picker. On iOS an extension filter
     # can grey out valid .lifeboat files before the page sees them.
     for selector, archive in (("#compareOld", old), ("#compareNew", new)):
@@ -258,13 +390,13 @@ def test(browser_type, origin, work, mobile):
         picker.set_input_files(str(archive))
         expect(page.locator(selector + "Name")).to_have_text(archive.name)
     page.locator("#compareRun").click()
-    expect(page.locator("#compareStatus")).to_contain_text("两个归档完整性已校验",timeout=30000)
+    expect(page.locator("#compareStatus")).to_contain_text("两个归档完整性已校验", timeout=30000)
     expect(page.locator("#compareStatus")).to_contain_text("修改 1 个")
-    comparison=work/"comparison.json"
-    download(page,"#compareExport",comparison,"lifeboat-comparison.json")
-    r=json.loads(comparison.read_text(encoding="utf-8"))
+    comparison = work / "comparison.json"
+    download(page, "#compareExport", comparison, "lifeboat-comparison.json")
+    r = json.loads(comparison.read_text(encoding="utf-8"))
     assert r["counts"]["modified"] == 1, r
-    assert any(x["kind"]=="asset-absent" for x in r["risks"]), r
+    assert any(x["kind"] == "asset-absent" for x in r["risks"]), r
     assert r["execution"] == "not-run"
 
     # A restored ZIP contains the project files, not the Lifeboat manifest.
@@ -276,13 +408,14 @@ def test(browser_type, origin, work, mobile):
     expect(page.locator("#compareExport")).to_be_disabled()
     expect(page.locator("#compareResult")).to_be_hidden()
 
-    bad=work/"bad.lifeboat"
-    with zipfile.ZipFile(old) as source, zipfile.ZipFile(bad,"w") as target:
+    page.locator('nav a[href="#backup"]').click()
+    bad = work / "bad.lifeboat"
+    with zipfile.ZipFile(old) as source, zipfile.ZipFile(bad, "w") as target:
         for info in source.infolist():
-            data=source.read(info)
-            if info.filename=="project/README.md":
-                data=b"# Tampered"
-            target.writestr(info.filename,data)
+            data = source.read(info)
+            if info.filename == "project/README.md":
+                data = b"# Tampered"
+            target.writestr(info.filename, data)
     page.locator("#zip").set_input_files(str(bad))
     expect(page.locator("#status")).to_contain_text("导入失败")
     expect(page.locator("#result")).to_be_hidden()
@@ -291,23 +424,32 @@ def test(browser_type, origin, work, mobile):
     context.close()
     browser.close()
 
+
 def main():
-    p=argparse.ArgumentParser()
-    p.add_argument("--engine",choices=["chromium","webkit"],required=True)
-    args=p.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("--engine", choices=["chromium", "webkit"], required=True)
+    args = p.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
-        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             with sync_playwright() as pw:
-                test(getattr(pw,args.engine),f"http://127.0.0.1:{server.server_port}",
-                     Path(tmp),args.engine=="webkit")
+                test(
+                    getattr(pw, args.engine),
+                    f"http://127.0.0.1:{server.server_port}",
+                    Path(tmp),
+                    args.engine == "webkit",
+                )
         finally:
             server.shutdown()
             server.server_close()
             thread.join()
-    print("PASS offline HTML demo, loopback UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",args.engine)
+    print(
+        "PASS offline HTML demo, loopback UI, ZIP import/export, handoff, comparison, tamper rejection, no external requests:",
+        args.engine,
+    )
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     main()

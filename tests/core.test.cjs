@@ -1,6 +1,6 @@
 const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict'), crypto=require('node:crypto');
 let html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8'), script=html.split('<script>')[1].split('</script>')[0];
-const sandbox={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(sandbox);vm.runInContext(script.slice(0,script.indexOf('for(let id of')),sandbox);
+const sandbox={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(sandbox);vm.runInContext(script.slice(0,script.indexOf('// Bind browser controls')),sandbox);
 const run=code=>vm.runInContext(code,sandbox);
 (async()=>{
 const fixtures=[['index.html','<img src="missing.png">'],['assets/a.bin',Uint8Array.from([0,255,128,25])],['README.md','# fixture'],['package.json','{"dependencies":{"react":"^19"}}'],['.env','TOKEN=private'],['node_modules/a.js','ignore'],['private.pem','key'],['config.json',JSON.stringify({api_key:"sk-"+"x".repeat(25)})]];sandbox.fixtures=fixtures;

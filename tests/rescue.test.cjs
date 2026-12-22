@@ -1,0 +1,136 @@
+// One independent wire fixture crosses from the offline page to the stdlib CLI.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const vm = require("node:vm");
+const { execFileSync } = require("node:child_process");
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const script = html.split("<script>")[1].split("// Bind browser controls")[0];
+const context = {
+  TextEncoder,
+  TextDecoder,
+  Uint8Array,
+  Uint32Array,
+  DataView,
+  Blob,
+  File,
+  DecompressionStream,
+  crypto: require("node:crypto").webcrypto,
+  URL,
+  console,
+};
+vm.createContext(context);
+const run = (code) => vm.runInContext(code, context);
+run(script);
+const cli = (...args) =>
+  JSON.parse(
+    execFileSync(process.env.PYTHON || "python", ["-m", "tools", ...args], {
+      cwd: root,
+      encoding: "utf8",
+    }),
+  );
+const plain = (object) => JSON.parse(JSON.stringify(object));
+async function test(dir) {
+  const example = await run("recoveryExample()");
+  assert.equal(
+    example.target.summary.inventory_id,
+    "56994ad6c4ff2dece0ab162d641951f4454a08ccaf8d1fb04ff481e4adbd2c1a",
+  );
+  context.exercise = example;
+  const partial = await run("planRecovery(exercise.target,exercise.archives.slice(0,1))");
+  assert.equal(partial.status, "incomplete");
+  assert.equal(partial.counts.different, 1);
+  assert.equal(partial.counts.missing, 1);
+  const before = await run("planRecovery(exercise.target,exercise.archives)");
+  assert.equal(before.status, "ready");
+  assert.equal(before.counts.remapped, 1);
+  context.preview = before;
+  await assert.rejects(run("rebuildRecovery(exercise.target,exercise.archives,'',preview)"));
+  await assert.rejects(
+    run("rebuildRecovery(exercise.target,exercise.archives.slice(1),exercise.expected,preview)"),
+  );
+  await assert.rejects(run("planRecovery(exercise.target,Array(9).fill(exercise.archives[0]))"));
+  await assert.rejects(run("planRecovery(exercise.target,exercise.archives,'x')"));
+  const broken = new File([new Uint8Array([3, 2, 1])], "bad.lifeboat");
+  context.broken = broken;
+  await assert.rejects(run("planRecovery(exercise.target,[...exercise.archives,broken])"));
+  for (const data of [
+    { ...example.target.data, more: "fields" },
+    { ...example.target.data, files: [] },
+    { ...example.target.data, omitted: [{ path: "README.md", reason: "hidden", bytes: 12 }] },
+    { ...example.target.data, sensitiveFilesIncluded: 1 },
+    { ...example.target.data, omitted: [{ path: "x", reason: "bad code", bytes: 1 }] },
+    { ...example.target.data, files: [{ path: "bad", bytes: true, sha256: "a".repeat(64) }] },
+  ]) {
+    context.bad = data;
+    await assert.rejects(run("reference(bad)"));
+  }
+  const inputs = [
+    [
+      ["\u{1F30A}/文件", "one"],
+      ["\uE000", "two"],
+      ["a", "three"],
+      ["empty", ""],
+      ["\u2028name", "two"],
+    ],
+    [
+      ["旧名", "one"],
+      ["a", "three"],
+      ["empty", ""],
+      [".env", "keep-out"],
+    ],
+    [
+      ["\uE000", "two"],
+      ["old", "other"],
+    ],
+  ];
+  const paths = [];
+  for (const [i, rows] of inputs.entries()) {
+    context.rows = rows;
+    const file = await run(
+      "(async()=>{const files=rows.map(([p,v])=>entry(p,enc.encode(v)));return (await pack(files,scan(files,'mixed'),false)).zip})()",
+    );
+    paths.push(path.join(dir, i + ".lifeboat"));
+    fs.writeFileSync(paths[i], new Uint8Array(await file.arrayBuffer()));
+  }
+  const inventory = path.join(dir, "ref.json");
+  const pin = cli("inventory", paths[0], "--output", inventory).inventory_id;
+  context.ref = new File([fs.readFileSync(inventory)], "ref.json");
+  context.donors = paths
+    .slice(1)
+    .reverse()
+    .map((f) => new File([fs.readFileSync(f)], path.basename(f)));
+  context.expected = pin;
+  const output = path.join(dir, "python.lifeboat");
+  const summary = cli(
+    "rescue",
+    inventory,
+    ...paths.slice(1),
+    "--details",
+    "--expect",
+    pin,
+    "--output",
+    output,
+  );
+  const result = await run(
+    "(async()=>{const target=await readReference(ref);return rebuildRecovery(target,donors,expected,await planRecovery(target,donors))})()",
+  );
+  assert.deepEqual(plain(result.report), summary);
+  const browser = path.join(dir, "browser.lifeboat");
+  fs.writeFileSync(browser, new Uint8Array(await result.zip.arrayBuffer()));
+  assert.equal(cli("inventory", browser).inventory_id, pin);
+  assert.equal(summary.counts.remapped, 2);
+  assert.equal(summary.execution, "not-run");
+}
+const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "lifeboat-wire-"));
+test(workspace)
+  .then(() =>
+    console.log("PASS JS/CLI plan, Unicode, renamed bytes, stale sources, pin and readback"),
+  )
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => fs.rmSync(workspace, { recursive: true, force: true }));
