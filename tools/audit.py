@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only recovery audit of committed Git objects. Never runs project code."""
+
 import argparse
 import json
 import re
@@ -7,15 +8,23 @@ import subprocess
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
+if __package__:
+    from .git_source import git
+else:
+    from git_source import git
+
 MAX_ENTRIES = 50000
 MAX_MANIFEST = 512 * 1024
-LOCKS = {"package-lock.json":"npm", "npm-shrinkwrap.json":"npm",
-         "pnpm-lock.yaml":"pnpm", "yarn.lock":"yarn", "bun.lock":"bun", "bun.lockb":"bun"}
+LOCKS = {
+    "package-lock.json": "npm",
+    "npm-shrinkwrap.json": "npm",
+    "pnpm-lock.yaml": "pnpm",
+    "yarn.lock": "yarn",
+    "bun.lock": "bun",
+    "bun.lockb": "bun",
+}
 INFO = {"large-tracked-file", "root-readme-not-found", "lfs-configuration-present"}
 
-def git(repo, *args):
-    return subprocess.run(["git", "-C", str(repo), *args], check=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30).stdout
 
 def unique(pairs):
     result = {}
@@ -25,13 +34,18 @@ def unique(pairs):
         result[k] = v
     return result
 
+
 def sensitive_name(path):
     n = PurePosixPath(path).name.lower()
     if n in (".env.example", ".env.sample", ".env.template", ".env.dist"):
         return False
-    return (n == ".env" or n.startswith(".env.") or
-            n in ("id_rsa", "id_ed25519", "credentials.json", ".npmrc", ".pypirc")
-            or n.endswith((".p12", ".pfx", ".key", ".pem")))
+    return (
+        n == ".env"
+        or n.startswith(".env.")
+        or n in ("id_rsa", "id_ed25519", "credentials.json", ".npmrc", ".pypirc")
+        or n.endswith((".p12", ".pfx", ".key", ".pem"))
+    )
+
 
 def ancestors(path):
     p = PurePosixPath(path).parent
@@ -40,6 +54,7 @@ def ancestors(path):
         if p == p.parent:
             break
         p = p.parent
+
 
 def audit(repo):
     commit = git(repo, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
@@ -88,8 +103,9 @@ def audit(repo):
             issues["manifest-unreadable"] += 1
             continue
         try:
-            data = json.loads(git(repo, "cat-file", "blob", oid).decode("utf-8"),
-                              object_pairs_hook=unique)
+            data = json.loads(
+                git(repo, "cat-file", "blob", oid).decode("utf-8"), object_pairs_hook=unique
+            )
             if not isinstance(data, dict):
                 raise ValueError("manifest not object")
         except (ValueError, UnicodeError, RecursionError):
@@ -97,8 +113,7 @@ def audit(repo):
             continue
         managers = set()
         for parent in ancestors(p):
-            managers = {manager for lock, manager in LOCKS.items()
-                        if str(parent / lock) in regular}
+            managers = {manager for lock, manager in LOCKS.items() if str(parent / lock) in regular}
             if managers:
                 break
         declared = data.get("packageManager")
@@ -111,18 +126,29 @@ def audit(repo):
             issues["node-lockfile-conflict"] += 1
         elif expected in LOCKS.values() and expected not in managers:
             issues["node-manager-mismatch"] += 1
-    rows = [{"code": code, "count": count,
-             "severity": "info" if code in INFO else "warning"}
-            for code, count in sorted(issues.items())]
-    return {"schema": "lifeboat.repository-audit.v1", "commit": commit,
-            "scope": "committed-git-tree-only",
-            "audit": {"status": "attention" if any(r["severity"]=="warning" for r in rows) else "clear"},
-            "counts": dict(counts), "issues": rows,
-            "execution": {"status": "not-run"}, "integrity": {"status": "not-run"},
-            "authenticity": "not-established",
-            "limitations": ["static metadata heuristics only",
-                            "no secret content scan, dependency download or build",
-                            "no proof of reproducibility or portability"]}
+    rows = [
+        {"code": code, "count": count, "severity": "info" if code in INFO else "warning"}
+        for code, count in sorted(issues.items())
+    ]
+    return {
+        "schema": "lifeboat.repository-audit.v1",
+        "commit": commit,
+        "scope": "committed-git-tree-only",
+        "audit": {
+            "status": "attention" if any(r["severity"] == "warning" for r in rows) else "clear"
+        },
+        "counts": dict(counts),
+        "issues": rows,
+        "execution": {"status": "not-run"},
+        "integrity": {"status": "not-run"},
+        "authenticity": "not-established",
+        "limitations": [
+            "static metadata heuristics only",
+            "no secret content scan, dependency download or build",
+            "no proof of reproducibility or portability",
+        ],
+    }
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -133,8 +159,12 @@ def main():
     try:
         result = audit(a.repo)
     except (OSError, ValueError, subprocess.SubprocessError):
-        result = {"schema": "lifeboat.repository-audit.v1", "audit": {"status": "blocked"},
-                  "execution": {"status": "not-run"}, "reason": "unable to read committed Git tree"}
+        result = {
+            "schema": "lifeboat.repository-audit.v1",
+            "audit": {"status": "blocked"},
+            "execution": {"status": "not-run"},
+            "reason": "unable to read committed Git tree",
+        }
     data = json.dumps(result, indent=2, ensure_ascii=True) + "\n"
     if a.output:
         a.output.write_text(data, encoding="utf-8")
@@ -142,6 +172,7 @@ def main():
         print(data, end="")
     state = result["audit"]["status"]
     return int(state == "blocked" or (state == "attention" and a.fail_on == "warnings"))
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

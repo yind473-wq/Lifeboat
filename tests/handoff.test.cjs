@@ -8,7 +8,7 @@ const run=s=>vm.runInContext(s,ctx);
  assert.equal(entries.length,3);let byName=Object.fromEntries(entries.map(e=>[e.path,e.bytes]));let rec=JSON.parse(Buffer.from(byName['handoff.json']).toString());
  assert.equal(rec.context.goal,'继续开发😀'); assert.equal(rec.bundle.sha256,crypto.createHash('sha256').update(byName['project.lifeboat']).digest('hex'));assert.equal(rec.bundle.bytes,byName['project.lifeboat'].length);assert.equal(rec.verification.execution,'not-run');
  ctx.inner=byName['project.lifeboat'];const verified=await run(`(async()=>verifyBundle(await readZip(new File([inner],'project.lifeboat'),true)))()`);assert.equal(verified.files.length,1);assert.equal(verified.manifest.omitted.length,1);
- assert.throws(()=>run(`normalizeContext({goal:'a'.repeat(4001)})`),/无效/); assert.throws(()=>run(`normalizeContext({goal:'sk-abcdefghijklmnopqrstuvxyz'})`),/密钥/); assert.throws(()=>run(`normalizeContext({goal:123})`),/无效/);
+ assert.throws(()=>run(`normalizeContext({goal:'a'.repeat(4001)})`),/无效/); assert.throws(()=>run(`normalizeContext({goal:'sk-'+'x'.repeat(25)})`),/密钥/); assert.throws(()=>run(`normalizeContext({goal:123})`),/无效/);
  // Import by the v1 wrapper contents, independent of the archive name.
  const readOuter = rows => {
    ctx.rows = rows;

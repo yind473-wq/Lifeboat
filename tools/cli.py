@@ -6,10 +6,13 @@ import json
 from . import (
     __version__,
     audit_repository,
+    drill_repository,
     execute_bundle,
     inventory_bundle,
+    inventory_repository,
     rescue,
     restore_bundle,
+    snapshot_repository,
     verify_bundle,
     verify_handoff,
 )
@@ -21,8 +24,26 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
     i = sub.add_parser("inventory", help="record a known-good bundle and keep its ID separately")
-    i.add_argument("bundle")
+    source = i.add_mutually_exclusive_group(required=True)
+    source.add_argument("bundle", nargs="?")
+    source.add_argument("--repo", help="use committed Git objects independently of a backup")
+    i.add_argument("--details", action="store_true", help="include private Git omission paths")
     i.add_argument("--output", help="create a private inventory JSON file")
+    snap = sub.add_parser("snapshot", help="capture a Git commit as a portable .lifeboat")
+    snap.add_argument("--repo", default=".")
+    snap.add_argument("--expect", help="refuse if committed inventory changed")
+    snap.add_argument("--output", required=True, help="new .lifeboat path")
+    snap.add_argument("--details", action="store_true", help="include private omission paths")
+    drill = sub.add_parser("drill", help="rehearse a real ZIP restore against committed Git bytes")
+    drill.add_argument("--repo", default=".")
+    drill.add_argument(
+        "--against", help="check an existing .lifeboat instead of creating a scratch copy"
+    )
+    drill.add_argument("--contract", help="validate a lifeboat.contract.v1 dependency graph")
+    drill.add_argument(
+        "--fail-on-omissions", action="store_true", help="require no excluded Git paths"
+    )
+    drill.add_argument("--details", action="store_true", help="include private paths and witnesses")
     r = sub.add_parser("rescue", help="plan exact recovery from 1–8 verified backups")
     r.add_argument("inventory", help="independent reference inventory JSON")
     r.add_argument("bundles", nargs="+", help="one or more .lifeboat bundles")
@@ -48,8 +69,25 @@ def main(argv=None):
     e.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args(argv)
     if args.command == "inventory":
-        report = inventory_bundle(args.bundle, output=args.output)
+        if args.repo is not None:
+            report = inventory_repository(args.repo, output=args.output, details=args.details)
+        else:
+            report = inventory_bundle(args.bundle, output=args.output)
         success = report["status"] in ("read", "recorded")
+    elif args.command == "snapshot":
+        report = snapshot_repository(
+            args.repo, output=args.output, expect=args.expect, details=args.details
+        )
+        success = report["status"] == "saved"
+    elif args.command == "drill":
+        report = drill_repository(
+            args.repo,
+            against=args.against,
+            contract=args.contract,
+            fail_on_omissions=args.fail_on_omissions,
+            details=args.details,
+        )
+        success = report["status"] == "passed"
     elif args.command == "rescue":
         report = rescue(
             args.inventory,

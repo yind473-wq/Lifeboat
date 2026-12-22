@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 
 from .audit import audit as _audit
+from .capture import inventory_repository, snapshot_repository
+from .drill import drill_repository
 from .handoff import check as _check
 from .output import restore_bundle
 from .recovery import inventory_bundle, rescue
@@ -12,6 +14,9 @@ from .verify import verify as _verify
 
 __version__ = "1.1.0.dev0"
 __all__ = [
+    "snapshot_repository",
+    "drill_repository",
+    "inventory_repository",
     "restore_bundle",
     "inventory_bundle",
     "rescue",

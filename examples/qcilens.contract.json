@@ -1,0 +1,30 @@
+{
+  "schema": "lifeboat.contract.v1",
+  "entrypoints": [
+    "project.yml",
+    "android/app/build.gradle",
+    "Package.swift"
+  ],
+  "edges": [
+    [
+      "project.yml",
+      "iOS/QCILensApp.swift"
+    ],
+    [
+      "iOS/QCILensApp.swift",
+      "iOS/TelephonyReader.m"
+    ],
+    [
+      "android/app/build.gradle",
+      "android/app/src/main/java/org/qcilens/android/MainActivity.java"
+    ],
+    [
+      "android/app/src/main/java/org/qcilens/android/MainActivity.java",
+      "android/app/src/main/java/org/qcilens/android/QosParser.java"
+    ],
+    [
+      "Package.swift",
+      "Sources/QCICore/QoSParser.swift"
+    ]
+  ]
+}

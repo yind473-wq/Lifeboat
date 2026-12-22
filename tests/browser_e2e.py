@@ -32,7 +32,7 @@ def fixture(path, changed=False):
         z.writestr("index.html", '<img src="assets/icon.png"><img src="https://example.invalid/remote.png">')
         z.writestr("README.md", "# Updated" if changed else "# Original")
         z.writestr("中文/说明.txt", "测试")
-        z.writestr(".env", "API_KEY=synthetic-fixture-only")
+        z.writestr(".env", "API_KEY=" + "synthetic-fixture-only")
         if not changed:
             z.writestr("assets/icon.png", bytes([0, 255, 127, 3]))
 
