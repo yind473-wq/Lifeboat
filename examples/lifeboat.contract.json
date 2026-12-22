@@ -21,7 +21,7 @@
     ["tools/__init__.py", "tools/handoff.py"],
     ["tools/__init__.py", "tools/audit.py"],
     ["tools/__init__.py", "tools/recovery.py"],
-    ["tools/__init__.py", "tools/salvage.py"],
+    ["tools/__init__.py", "tools/salvage_zip.py"],
     ["tools/__init__.py", "tools/replay.py"],
     ["tools/__init__.py", "tools/drill.py"],
     ["tools/verify.py", "tools/archive.py"],

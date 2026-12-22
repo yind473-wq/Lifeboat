@@ -88,7 +88,7 @@ class SalvageTests(unittest.TestCase):
         self.assertEqual(report["available_files"], 0)
         self.assertEqual(report["counts"]["different"], 1)
         for pin in (None, "", "0" * 64):
-            with patch("tools.salvage.checked_directory", side_effect=AssertionError):
+            with patch("tools.salvage_zip.checked_directory", side_effect=AssertionError):
                 report = salvage(self.inv, [archive], expect=pin, output=self.output)
             self.assertEqual(report["code"], "pin-mismatch")
         self.assertFalse(self.output.exists())
@@ -114,6 +114,6 @@ class SalvageTests(unittest.TestCase):
         with contextlib.redirect_stdout(text):
             code = main(["salvage", str(self.inv), *map(str, self.damaged), "--expect", self.pin])
         self.assertEqual((code, json.loads(text.getvalue())["status"]), (0, "ready"))
-        with patch("tools.salvage.MAX_PAYLOAD", 2):
+        with patch("tools.salvage_zip.MAX_PAYLOAD", 2):
             self.assertEqual(self.repair(self.source)["status"], "blocked")
         self.assertFalse(self.output.exists())

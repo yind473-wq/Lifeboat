@@ -6,7 +6,7 @@ from pathlib import Path
 from .archive import INVALID, MAX_META, parse_json, read_small, require
 from .recovery import inventory_bundle, rescue
 from .report import base, blocked
-from .salvage import salvage
+from .salvage_zip import salvage
 
 METHODS = {"lifeboat.rescue.v1": rescue, "lifeboat.salvage.v1": salvage}
 
