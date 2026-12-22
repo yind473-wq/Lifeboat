@@ -113,6 +113,12 @@ def trial(temp, wheel):
     command(temp, "-m", "pip", "install", "--no-deps", "--no-index", str(package), python=python)
     example = json.loads(command(project, "examples/first_recovery.py", python=python))
     require(example["combined"] == 4 and example["replay"] == "passed", example)
+    # Validate public interoperability examples against the newly installed package.
+    spec = (project / "FORMAT.md").read_text(encoding="utf-8")
+    for key in ("inventory_id", "contract_id", "plan_id"):
+        require(example[key] in spec, f"outdated example value for {key}")
+    for note in ("SDK.md", "MCP.md"):
+        require(example["inventory_id"] in (project / note).read_text(encoding="utf-8"), note)
     return {
         "commit": source["commit"],
         "inventory_id": pin,
