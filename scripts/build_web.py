@@ -11,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
-CORE = ("bundle", "analysis", "compare", "rescue", "reserve")
-UI = ("project", "workspace", "sharing")
+CORE = ("bundle", "analysis", "compare", "rescue", "reserve", "compact")
+UI = ("project", "workspace", "sharing", "compact_controls")
 
 
 def csp_hash(content):

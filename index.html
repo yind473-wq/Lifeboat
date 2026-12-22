@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0UfUCwtEGFA1VjRq+rhLO38jouR0qoibApOYPRAic5A='; style-src 'sha256-79VTP9Iw0OwqoH34AZ1SKbSxuT+Qwn1JIlvzb+vCyn8='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LO23MTqKeIjLgVzTXhx3CoGDn65r20feAiI6BVr6+UQ='; style-src 'sha256-79VTP9Iw0OwqoH34AZ1SKbSxuT+Qwn1JIlvzb+vCyn8='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
   <title>Lifeboat · 项目救生舱</title>
   <style>
 :root {
@@ -1230,6 +1230,22 @@ footer a {
             <code id="inventoryId" class="pin"></code>
             <div class="actions"><button id="inventory">下载恢复清单</button><button id="copyPin">复制编号</button></div>
             <p id="recordStatus" role="status"></p>
+            <details id="compactPanel" hidden>
+              <summary>节省空间 · 压缩一份副本</summary>
+              <p>保留全部归档文件和原清单。副本未加密，旧交接记录只对应原件，请保留原件。较大的包建议用电脑处理。</p>
+              <div class="actions"><button id="compactMeasure">试算可节省空间</button></div>
+              <p id="compactStatus" role="status"></p>
+              <div id="compactChoice" hidden>
+                <label class="field" for="compactPin">粘贴这份救生包另存的清单编号
+                  <input type="text" id="compactPin" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="compactFeedback">
+                </label>
+                <p id="compactFeedback" role="status"></p>
+                <div class="actions">
+                  <button class="primary" id="compactDownload" disabled>下载压缩副本</button>
+                  <button id="compactClear">放弃副本</button>
+                </div>
+              </div>
+            </details>
           </div>
           <details><summary>导出检查报告和接续说明</summary>
             <div class="actions"><button id="md">下载报告</button><button id="json">检查结果 JSON</button><button id="copy">复制 AI 接续说明</button></div>
@@ -1332,6 +1348,10 @@ footer a {
           <p>把备用包单独存到另一台设备。丢失一份备份后，使用原始清单、其余备份和备用包恢复。备用包未加密，不能单独替代完整项目。</p>
           <button id="reserveDownload" disabled>复核并下载备用包</button>
           <div class="notice" id="reserveStatus" role="status"></div>
+          <div id="reservePinBox" hidden>
+            <p>另存下方备用包编号。可在「检查与备份」导入备用包，用这个编号压缩副本。恢复项目时仍用原项目的清单和编号。</p>
+            <code class="pin" id="reserveId"></code>
+          </div>
         </div>
         <h3>文件去向</h3>
         <ul class="files" id="mapping"></ul>
@@ -1672,24 +1692,27 @@ async function readFiles(list) {
   checkPaths(files.map((f) => f.path));
   return files;
 }
-function writeZip(files) {
+function writeZip(files, deflated = null) {
   let chunks = [],
     central = [],
     offset = 0;
   for (let f of files) {
     let name = enc.encode(f.path),
-      data = f.bytes;
+      compressed = deflated?.get(f.path),
+      method = compressed ? 8 : 0,
+      data = compressed ?? f.bytes;
     if (name.length > 65535) throw Error("文件路径过长");
-    let crc = crc32(data),
+    let crc = crc32(f.bytes),
       h = new Uint8Array(30 + name.length),
       v = new DataView(h.buffer);
     v.setUint32(0, 0x04034b50, true);
     v.setUint16(4, 20, true);
     v.setUint16(6, 0x800, true);
+    v.setUint16(8, method, true);
     v.setUint16(12, 33, true);
     v.setUint32(14, crc, true);
     v.setUint32(18, data.length, true);
-    v.setUint32(22, data.length, true);
+    v.setUint32(22, f.bytes.length, true);
     v.setUint16(26, name.length, true);
     h.set(name, 30);
     let c = new Uint8Array(46 + name.length),
@@ -1698,10 +1721,11 @@ function writeZip(files) {
     w.setUint16(4, 20, true);
     w.setUint16(6, 20, true);
     w.setUint16(8, 0x800, true);
+    w.setUint16(10, method, true);
     w.setUint16(14, 33, true);
     w.setUint32(16, crc, true);
     w.setUint32(20, data.length, true);
-    w.setUint32(24, data.length, true);
+    w.setUint32(24, f.bytes.length, true);
     w.setUint16(28, name.length, true);
     w.setUint32(42, offset, true);
     c.set(name, 46);
@@ -2015,6 +2039,10 @@ async function readProject(list) {
     name: checked.manifest.name,
     manifest: checked.manifest,
     transfer: standaloneZip,
+    // Preserve unknown fields and the exact original JSON only for a direct bundle.
+    original: bundle
+      ? { size: list[0].size, meta: files.find((f) => f.path === "lifeboat.json").bytes.slice() }
+      : null,
   };
 }
 
@@ -2938,6 +2966,17 @@ async function recheckSelection(target, archives, expected, preview, progress, m
   return { recovered, report, sources };
 }
 
+function recoveryMetadata(target) {
+  const manifest = {
+    schema: "lifeboat.bundle.v1",
+    name: "Recovered project",
+    sensitiveFilesIncluded: target.data.sensitiveFilesIncluded,
+    files: target.data.files,
+    omitted: target.data.omitted,
+  };
+  return enc.encode(JSON.stringify(manifest));
+}
+
 async function rebuildRecovery(target, archives, expected, preview, progress) {
   const { recovered, report } = await recheckSelection(
     target,
@@ -2947,14 +2986,7 @@ async function rebuildRecovery(target, archives, expected, preview, progress) {
     progress,
     preview.mapping,
   );
-  const manifest = {
-    schema: "lifeboat.bundle.v1",
-    name: "Recovered project",
-    sensitiveFilesIncluded: target.data.sensitiveFilesIncluded,
-    files: target.data.files,
-    omitted: target.data.omitted,
-  };
-  const meta = enc.encode(JSON.stringify(manifest));
+  const meta = recoveryMetadata(target);
   if (meta.length > META_LIMIT) throw Error("清单过大。");
   const zip = writeZip([
     { path: "lifeboat.json", bytes: meta },
@@ -2997,6 +3029,17 @@ async function recoveryExample() {
     "older.lifeboat",
   );
   return { target, archives: [a, b], expected: target.summary.inventory_id };
+}
+
+// Use the same framing and encoded names for both uncompressed choices.
+function storedBundleSize(meta, files) {
+  return (
+    22 +
+    76 +
+    2 * "lifeboat.json".length +
+    meta.length +
+    files.reduce((n, f) => n + 76 + 2 * enc.encode("project/" + f.path).length + f.bytes, 0)
+  );
 }
 
 // An additional private bundle that protects every content key occurring
@@ -3050,21 +3093,22 @@ async function prepareReserve(target, archives, donors, plan) {
   const meta = enc.encode(JSON.stringify(manifest));
   // Stored ZIP entries have a 30-byte local header and a 46-byte directory
   // entry. Both include the name. Our writer has no extra fields or comments.
-  const size =
-    22 +
-    76 +
-    2 * "lifeboat.json".length +
-    meta.length +
-    files.reduce(
-      (total, f) => total + 76 + 2 * enc.encode("project/" + f.path).length + f.bytes,
-      0,
-    );
+  const size = storedBundleSize(meta, files);
   if (
     archives.reduce((n, f) => n + f.size, size) > 2 * MAXBUNDLE ||
     donors.reduce((n, d) => n + d.summary.bytes, expected.summary.bytes) > 2 * MAXTOTAL
   )
     return null;
-  return { expected, meta, size, exposed, mapping: unique.map((e) => e.choice) };
+  const fullMeta = recoveryMetadata(target);
+  const fullSize = storedBundleSize(fullMeta, target.data.files);
+  return {
+    expected,
+    meta,
+    size,
+    exposed,
+    fullSize: fullMeta.length <= META_LIMIT && fullSize <= MAXBUNDLE ? fullSize : null,
+    mapping: unique.map((e) => e.choice),
+  };
 }
 
 async function buildReserve(target, archives, expected, preview, spec, progress) {
@@ -3103,6 +3147,59 @@ async function buildReserve(target, archives, expected, preview, spec, progress)
       throw Error("缺少一份备份时仍无法恢复。");
   }
   return { zip, trials: groups.size };
+}
+
+// Called only on a directly opened and verified strict bundle. No project code,
+// no path extraction and no replacement of the uncompressed manifest bytes.
+function compressionAvailable() {
+  try {
+    new CompressionStream("deflate-raw");
+    new DecompressionStream("deflate-raw");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function verifyCompactCopy(blob, originals) {
+  const entries = await zipDirectory(blob, true, MAXTOTAL);
+  if (entries.length !== originals.length) throw Error("副本条目数不符。");
+  // Compare verbatim, one member at a time, including unknown manifest fields.
+  for (let i = 0; i < entries.length; i++) {
+    const row = entries[i],
+      original = originals[i];
+    if (row.path !== original.path || row.size !== original.bytes.length)
+      throw Error("副本路径或长度不符。");
+    const content = await readMember(row);
+    for (let j = 0; j < content.length; j++)
+      if (content[j] !== original.bytes[j]) throw Error("副本内容不符。");
+  }
+}
+
+async function compactCopy(original, files, progress) {
+  if (!compressionAvailable())
+    throw Error("此浏览器不支持压缩副本。可使用电脑版 Lifeboat 命令行。");
+  const rows = [
+    { path: "lifeboat.json", bytes: original.meta },
+    ...files.map((f) => ({ path: "project/" + f.path, bytes: f.bytes })),
+  ];
+  const compressed = new Map();
+  let size = 22;
+  for (const { path, bytes } of rows) {
+    if (bytes.length) {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      const payload = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (payload.length < bytes.length) compressed.set(path, payload);
+    }
+    size += 76 + 2 * enc.encode(path).length + (compressed.get(path) ?? bytes).length;
+  }
+  if (size >= original.size) return null;
+  progress?.("正在逐项复核压缩后的文件和原始清单…");
+  const result = writeZip(rows, compressed);
+  compressed.clear();
+  if (result.size !== size || result.size > MAXBUNDLE) throw Error("压缩副本长度异常。");
+  await verifyCompactCopy(result, rows);
+  return result;
 }
 
 // Bind browser controls
@@ -3267,12 +3364,12 @@ async function load(list) {
   $("verifyResult").textContent = "";
   $("status").textContent = "正在本地检查…";
   try {
-    const { files, name, manifest, transfer } = await readProject(list);
+    const { files, name, manifest, transfer, original } = await readProject(list);
     sourceFiles = files;
     render(scan(files, name), manifest);
     if (manifest) {
       try {
-        setRecord(await referenceFromBundle(manifest), true);
+        setRecord(await referenceFromBundle(manifest), true, original);
       } catch {
         $("exactInfo").textContent += " 此旧版清单无法用于多包恢复。";
       }
@@ -3560,7 +3657,8 @@ function renderChanges(report) {
 
 // The saved reference always belongs to the last successfully verified artifact.
 let record = null;
-function setRecord(value, original = false) {
+function setRecord(value, original = false, envelope = null) {
+  resetCompact(original ? envelope : null);
   record = value;
   $("inventoryId").textContent = record?.summary.inventory_id || "";
   $("record").hidden = !record;
@@ -3600,6 +3698,8 @@ function invalidateRecovery() {
   preview = null;
   $("reserveCard").hidden = $("reserveDownload").disabled = true;
   $("reserveStatus").textContent = "";
+  $("reservePinBox").hidden = true;
+  $("reserveId").textContent = "";
   $("coverage").hidden = true;
   $("rescue").classList.remove("active-work");
   $("rescueDownload").disabled = true;
@@ -3726,7 +3826,14 @@ function showRecovery(target, report, donorIds, reserve) {
       " 份不同内容，备用包共 " +
       reserve.size.toLocaleString("zh-CN") +
       " 字节。" +
-      (reserve.size >= target.summary.bytes ? "对这个项目，直接多存一份完整恢复包也很合适。" : "");
+      (reserve.fullSize
+        ? "同样未压缩的完整恢复包共 " +
+          reserve.fullSize.toLocaleString("zh-CN") +
+          " 字节。" +
+          (reserve.size >= reserve.fullSize
+            ? "备用包没有更小，建议另存一份完整恢复包。"
+            : "备用包节省 " + (reserve.fullSize - reserve.size).toLocaleString("zh-CN") + " 字节。")
+        : "");
   }
   $("coverageTitle").textContent =
     "可找回 " + report.available_files + " / " + report.target.files + " 个文件";
@@ -3825,6 +3932,8 @@ async function runRecovery(mode = "plan") {
         progressText,
       );
       download(result.zip, "application/zip", "reserve.lifeboat");
+      $("reserveId").textContent = preview.reserve.expected.summary.inventory_id;
+      $("reservePinBox").hidden = false;
       $("reserveStatus").textContent =
         "备用包复核通过。模拟逐份丢失，" +
         result.trials +
@@ -4038,6 +4147,97 @@ $("shareZip").onclick = async () => {
   } finally {
     busy = false;
     $("shareMode").disabled = $("shareControls").disabled = false;
+  }
+};
+
+// Avoid retaining a second archive after download, cancellation or changing projects.
+let compactOriginal = null,
+  compactPreview = null;
+function clearCompact() {
+  compactPreview = null;
+  $("compactChoice").hidden = true;
+  $("compactPin").value = "";
+  $("compactDownload").disabled = true;
+  $("compactFeedback").textContent = "";
+  $("compactStatus").textContent = "";
+}
+function resetCompact(original) {
+  clearCompact();
+  compactOriginal = original;
+  $("compactPanel").open = false;
+  $("compactPanel").hidden = !original;
+  $("compactMeasure").disabled = !!original && !compressionAvailable();
+  if ($("compactMeasure").disabled)
+    $("compactStatus").textContent =
+      "此浏览器当前不支持压缩副本。可在电脑上使用 lifeboat compact。";
+}
+function checkCompactPin() {
+  const pin = $("compactPin").value.trim().toLowerCase();
+  const matches =
+    !!compactPreview &&
+    !!record &&
+    pin === record.summary.inventory_id &&
+    compactPreview.id === pin;
+  $("compactDownload").disabled = !matches;
+  $("compactFeedback").textContent = matches
+    ? "编号一致。请把未加密的副本存到私人位置。"
+    : pin
+      ? "编号不符。请核对这份救生包的 64 位编号。"
+      : "请使用从可信位置单独保存的编号。";
+  return matches;
+}
+$("compactPin").oninput = checkCompactPin;
+$("compactClear").onclick = () => {
+  clearCompact();
+  $("compactMeasure").focus();
+};
+$("compactMeasure").onclick = async () => {
+  if (busy || !record || !compactOriginal) return;
+  clearCompact();
+  const selected = record,
+    original = compactOriginal;
+  busy = $("compactMeasure").disabled = true;
+  const status = (text) => {
+    $("compactStatus").textContent = text;
+  };
+  status("正在本地试算。原件保持不变…");
+  try {
+    const zip = await compactCopy(original, sourceFiles, status);
+    if (selected !== record || original !== compactOriginal) return;
+    if (!zip) {
+      status("压缩后没有变小，保留原件即可。");
+      return;
+    }
+    compactPreview = { id: selected.summary.inventory_id, zip };
+    const format = (n) => n.toLocaleString("zh-CN");
+    status(
+      "逐项复核通过。原件 " +
+        format(original.size) +
+        " 字节，副本 " +
+        format(zip.size) +
+        " 字节，可节省 " +
+        format(original.size - zip.size) +
+        " 字节。",
+    );
+    $("compactChoice").hidden = false;
+    checkCompactPin();
+  } catch {
+    clearCompact();
+    status("无法生成或逐项复核压缩副本。原件未变，请改用电脑命令行。");
+  } finally {
+    busy = $("compactMeasure").disabled = false;
+  }
+};
+$("compactDownload").onclick = () => {
+  if (busy || !compactPreview || !checkCompactPin()) return;
+  if (!confirm("副本保留全部原始内容，未加密。确认下载到私人位置？")) return;
+  try {
+    download(compactPreview.zip, "application/zip", "compact.lifeboat");
+    clearCompact();
+    $("compactStatus").textContent = "已请求下载。请保留原件，重新导入副本核对编号。";
+    $("compactMeasure").focus();
+  } catch {
+    $("compactFeedback").textContent = "无法启动下载，请重试。";
   }
 };
 </script>

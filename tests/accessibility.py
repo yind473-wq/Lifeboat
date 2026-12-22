@@ -6,6 +6,7 @@ itself. A clean run is only an automated check, not human accessibility testing.
 
 import argparse
 import json
+import tempfile
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -25,6 +26,7 @@ STATES = [
     ("landing", []),
     ("loaded", ["#demo"]),
     ("selected-files", ["#shareMode", "#shareRows input:first-child >> nth=0"]),
+    ("compact-preview", []),
     ("salvage", ['nav a[href="#rescue"]', "#salvageMode"]),
     ("incomplete", ["#rescueDemo"]),
     ("covered", ["#addExample"]),
@@ -42,6 +44,18 @@ def audit(browser, script):
         for state, selectors in STATES:
             for selector in selectors:
                 page.locator(selector).click()
+            if state == "compact-preview":
+                with tempfile.TemporaryDirectory() as work:
+                    source = Path(work) / "project.lifeboat"
+                    with page.expect_download() as download:
+                        page.locator("#bundle").click()
+                    download.value.save_as(source)
+                    page.locator("#zip").set_input_files(source)
+                    page.locator("#compactPanel summary").click()
+                    page.locator("#compactMeasure").click()
+                    expect(page.locator("#compactChoice")).to_be_visible()
+                    page.locator("#compactPin").fill("f" * 64)
+                    expect(page.locator("#compactFeedback")).to_contain_text("编号不符")
             if state == "incomplete":
                 expect(page.locator("#addExample")).to_be_visible()
             if state == "covered":

@@ -91,6 +91,6 @@ python -m pip install --no-index --no-deps --force-reinstall "$trial"/dist/*.whl
 python -I tests/self_recovery.py --wheel "$trial"/dist/*.whl
 ```
 
-测试用已安装的工具从 HEAD 取清单，再由 Git 独立导出两份互补的普通 ZIP，所有文件都改变了路径。单份均不足，不能写出恢复包。合并恢复后颠倒来源顺序重放，再还原为 ZIP，并与 Git 独立导出的路径和字节逐项比对。只有完全一致才运行 Lifeboat 自身的构建器，比较网页和 wheel，最后在新虚拟环境安装重建后的 wheel，运行四文件练习。
+测试用已安装的工具从 HEAD 取清单，再由 Git 独立导出两份互补的普通 ZIP，所有文件都改变了路径。单份均不足，不能写出恢复包。当前测试合并恢复后另存压缩副本，用它颠倒来源顺序重放，再还原为 ZIP，并与 Git 独立导出的路径和字节逐项比对。只有完全一致才运行 Lifeboat 自身的构建器，比较网页和 wheel，最后在新虚拟环境安装重建后的 wheel，运行四文件练习。
 
 [本地报告](../benchmarks/results/self.json)和 [GitHub Actions 报告](../benchmarks/results/self-ci.json)对应同一测试提交。文件数会随仓库发展变化。外部项目的构建和执行没有被加入常规恢复流程。

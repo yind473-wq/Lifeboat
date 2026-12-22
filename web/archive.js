@@ -290,24 +290,27 @@ async function readFiles(list) {
   checkPaths(files.map((f) => f.path));
   return files;
 }
-function writeZip(files) {
+function writeZip(files, deflated = null) {
   let chunks = [],
     central = [],
     offset = 0;
   for (let f of files) {
     let name = enc.encode(f.path),
-      data = f.bytes;
+      compressed = deflated?.get(f.path),
+      method = compressed ? 8 : 0,
+      data = compressed ?? f.bytes;
     if (name.length > 65535) throw Error("文件路径过长");
-    let crc = crc32(data),
+    let crc = crc32(f.bytes),
       h = new Uint8Array(30 + name.length),
       v = new DataView(h.buffer);
     v.setUint32(0, 0x04034b50, true);
     v.setUint16(4, 20, true);
     v.setUint16(6, 0x800, true);
+    v.setUint16(8, method, true);
     v.setUint16(12, 33, true);
     v.setUint32(14, crc, true);
     v.setUint32(18, data.length, true);
-    v.setUint32(22, data.length, true);
+    v.setUint32(22, f.bytes.length, true);
     v.setUint16(26, name.length, true);
     h.set(name, 30);
     let c = new Uint8Array(46 + name.length),
@@ -316,10 +319,11 @@ function writeZip(files) {
     w.setUint16(4, 20, true);
     w.setUint16(6, 20, true);
     w.setUint16(8, 0x800, true);
+    w.setUint16(10, method, true);
     w.setUint16(14, 33, true);
     w.setUint32(16, crc, true);
     w.setUint32(20, data.length, true);
-    w.setUint32(24, data.length, true);
+    w.setUint32(24, f.bytes.length, true);
     w.setUint16(28, name.length, true);
     w.setUint32(42, offset, true);
     c.set(name, 46);

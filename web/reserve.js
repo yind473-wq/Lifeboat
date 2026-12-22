@@ -1,3 +1,14 @@
+// Use the same framing and encoded names for both uncompressed choices.
+function storedBundleSize(meta, files) {
+  return (
+    22 +
+    76 +
+    2 * "lifeboat.json".length +
+    meta.length +
+    files.reduce((n, f) => n + 76 + 2 * enc.encode("project/" + f.path).length + f.bytes, 0)
+  );
+}
+
 // An additional private bundle that protects every content key occurring
 // in only one distinct logical source. See tools/protection.py for the SDK.
 async function prepareReserve(target, archives, donors, plan) {
@@ -49,21 +60,22 @@ async function prepareReserve(target, archives, donors, plan) {
   const meta = enc.encode(JSON.stringify(manifest));
   // Stored ZIP entries have a 30-byte local header and a 46-byte directory
   // entry. Both include the name. Our writer has no extra fields or comments.
-  const size =
-    22 +
-    76 +
-    2 * "lifeboat.json".length +
-    meta.length +
-    files.reduce(
-      (total, f) => total + 76 + 2 * enc.encode("project/" + f.path).length + f.bytes,
-      0,
-    );
+  const size = storedBundleSize(meta, files);
   if (
     archives.reduce((n, f) => n + f.size, size) > 2 * MAXBUNDLE ||
     donors.reduce((n, d) => n + d.summary.bytes, expected.summary.bytes) > 2 * MAXTOTAL
   )
     return null;
-  return { expected, meta, size, exposed, mapping: unique.map((e) => e.choice) };
+  const fullMeta = recoveryMetadata(target);
+  const fullSize = storedBundleSize(fullMeta, target.data.files);
+  return {
+    expected,
+    meta,
+    size,
+    exposed,
+    fullSize: fullMeta.length <= META_LIMIT && fullSize <= MAXBUNDLE ? fullSize : null,
+    mapping: unique.map((e) => e.choice),
+  };
 }
 
 async function buildReserve(target, archives, expected, preview, spec, progress) {

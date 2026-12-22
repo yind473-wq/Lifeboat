@@ -9,6 +9,7 @@ _Sources: TypeAlias = list[str] | list[Path] | list[_Path] | tuple[_Path, ...]
 _Report: TypeAlias = dict[str, Any]
 __version__: str
 
+def compact_bundle(bundle: _Path, *, expect: str, output: _Path | None = None) -> _Report: ...
 def inventory_bundle(bundle: _Path, *, output: _Path | None = None) -> _Report: ...
 def inventory_repository(
     repo: _Path = ".", *, output: _Path | None = None, details: bool = False

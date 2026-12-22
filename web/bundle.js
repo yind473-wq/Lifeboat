@@ -286,6 +286,10 @@ async function readProject(list) {
     name: checked.manifest.name,
     manifest: checked.manifest,
     transfer: standaloneZip,
+    // Preserve unknown fields and the exact original JSON only for a direct bundle.
+    original: bundle
+      ? { size: list[0].size, meta: files.find((f) => f.path === "lifeboat.json").bytes.slice() }
+      : null,
   };
 }
 

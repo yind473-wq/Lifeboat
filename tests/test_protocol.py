@@ -8,6 +8,7 @@ from pathlib import Path
 from test_archive import write_bundle
 
 from tools import (
+    compact_bundle,
     drill_repository,
     inventory_bundle,
     protocol_schema,
@@ -100,6 +101,16 @@ class ProtocolTests(unittest.TestCase):
             pin = inventory_bundle(bundle, output=inv)["inventory_id"]
             data = json.loads(inv.read_bytes())
             validators["inventory"].validate(data)
+            smaller = root / "small"
+            for copy, expected, output in [
+                (bundle, "wrong", None),
+                (bundle, pin, None),
+                (bundle, pin, smaller),
+                (smaller, pin, None),
+            ]:
+                report = compact_bundle(copy, expect=expected, output=output)
+                validators["compact"].validate(report)
+            self.assertFalse(validators["compact"].is_valid(dict(report, status="saved")))
             for path in ("../a", "dir/../f", "a\\b", "/root", "a/./b"):
                 bad = {**data, "files": [dict(data["files"][0], path=path)]}
                 self.assertFalse(validators["inventory"].is_valid(bad))

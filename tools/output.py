@@ -22,7 +22,7 @@ def write_inventory(destination: Path, target: Inventory) -> None:
         require(Inventory.read(staged) == target, "inventory readback mismatch")
 
 
-def _entry(name: str):
+def zip_entry(name: str):
     entry = zipfile.ZipInfo(name)
     entry.create_system = 3  # stable Unix metadata, even on Windows
     entry.external_attr = 0o100600 << 16
@@ -40,6 +40,11 @@ def stored_size(target: Inventory, title=None) -> int:
     """Bytes for build_zip's seekable, stored ZIP sans extra fields or comments."""
     sizes = [("lifeboat.json", len(canonical(bundle_metadata(target, title))))]
     sizes.extend(("project/" + f.path, f.size) for f in target.files)
+    return zip_size(sizes)
+
+
+def zip_size(sizes) -> int:
+    """Seekable non-ZIP64 output. Count encoded names in both directory and local records."""
     return 22 + sum(30 + 46 + 2 * len(name.encode()) + size for name, size in sizes)
 
 
@@ -49,10 +54,10 @@ def build_zip(path: Path, target: Inventory, copy: Copy, *, bundle=True, title=N
         if bundle:
             manifest = canonical(bundle_metadata(target, title))
             require(len(manifest) <= MAX_META, "manifest too large")
-            archive.writestr(_entry("lifeboat.json"), manifest)
+            archive.writestr(zip_entry("lifeboat.json"), manifest)
         for member in target.files:
             name = ("project/" if bundle else "") + member.path
-            with archive.open(_entry(name), "w") as sink:
+            with archive.open(zip_entry(name), "w") as sink:
                 copy(member, sink)
     require(path.stat().st_size <= MAX_ARCHIVE, "output archive too large")
 

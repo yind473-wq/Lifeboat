@@ -12,6 +12,7 @@
 | 能否信任本次变更附带的声明 | 删除依赖同时缩小图，普通检查仍通过 | `--expect-contract` 在读取项目之前比对预先评审的图编号 |
 | 能否直接用通用 ZIP 流读取长度判断完整性 | 流可能只返回声明长度，掩盖实际超出的解压数据 | Python 先校验区间，再分块读取完整原始 DEFLATE 流，检查终止、余量、长度、CRC 和摘要 |
 | 能否直接对现有目录构建安装包 | 旧构建缓存残留改名前的模块 | 仅从指定源文件构造全新目录，在两处独立构建，检查内容集合和 wheel 字节 |
+| 少量独有文件是否一定适合补存 | Cobra 只需补 4 个文件，默认备用包却比压缩完整包大 | 同时展示两种未压缩包的实际字节数，提供可选的[逐条目试压和回读](STORAGE.md) |
 
 ## 数据流
 
@@ -48,6 +49,7 @@ flowchart TD
 | 参考目标 | [inventory.py](../tools/inventory.py)、[capture.py](../tools/capture.py)、[git_source.py](../tools/git_source.py) | 固定的 Git 提交和对象 ID，区分保留与排除。候选原始 blob 经过 Git 对象和独立内容校验 |
 | 规划 | [recovery.py](../tools/recovery.py)、[salvage_zip.py](../tools/salvage_zip.py)、[rescue.js](../web/rescue.js) | 两种输入策略共用一个选择规则。默认预演。来源顺序不影响选择 |
 | 预防 | [protection.py](../tools/protection.py)、[reserve.js](../web/reserve.js) | 按不同文件集统计独占内容，输出后逐个移除逻辑来源重新规划 |
+| 压缩 | [repack.py](../tools/repack.py)、[compact.js](../web/compact.js) | 原清单也按文件处理，逐条比较压缩长度。Python 分块计数后再写入，网页试算保留内存副本。只提供变小且复核通过的新归档 |
 | 依赖图 | [contract.py](../tools/contract.py)、[components.py](../tools/components.py)、[vite.py](../tools/vite.py) | 只接受显式边，允许环，输出受影响入口和最短缺失链 |
 | 写入与复核 | [atomic_file.py](../tools/atomic_file.py)、[output.py](../tools/output.py)、[replay.py](../tools/replay.py) | 不写入工作树，创建新文件，回读，再由原始输入和结果重放 |
 | 接入 | [CLI 和 SDK](../SDK.md)、[Actions](../AUDIT.md)、[MCP](../MCP.md) | 默认精简 JSON。只读适配器无执行和写入能力。API 使用类型定义和版本化输出 |

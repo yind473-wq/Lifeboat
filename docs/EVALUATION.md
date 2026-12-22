@@ -2,6 +2,8 @@
 
 本记录是开发阶段的一组可复现实验。源码和数据均可核对。真实仓库案例使用公开提交，故障是故意引入副本的。没有生产事故统计、真人首次成功率或独立安全认证。
 
+补充实验使用后续的 `compact` 实现。参见[五个开源项目的 15 个提交、30 种单份丢失与压缩对照](STORAGE.md)和[原始结果](../benchmarks/results/revisions.json)。新增的[压缩预览界面检查](../benchmarks/results/axe-compact.json)在 390 和 1280 像素宽度各检查 9 个状态，自动化规则未报告明确违规，15 个状态仍有颜色对比度待人工判断。下文历史基准保留各自的提交、文件数和测试数，未合并不同版本的测量。
+
 ## 代码和环境
 
 - 归档、恢复和跨平台回归检查对应 [fd4a00f](https://github.com/yind473-wq/Lifeboat/commit/fd4a00f8a74c93ace87f94fcc10537d0a8ef5d4f)。[核心工作流](https://github.com/yind473-wq/Lifeboat/actions/runs/51003238048)、[浏览器](https://github.com/yind473-wq/Lifeboat/actions/runs/51003238160)、[仓库审计与恢复](https://github.com/yind473-wq/Lifeboat/actions/runs/51003238088)均通过。下表的自恢复文件数与 wheel 摘要对应这个提交。更新 README 会改变安装包元数据，后续提交请看各自 CI 记录。

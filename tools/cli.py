@@ -6,6 +6,7 @@ import json
 from . import (
     __version__,
     audit_repository,
+    compact_bundle,
     drill_repository,
     execute_bundle,
     inventory_bundle,
@@ -73,6 +74,12 @@ def main(argv=None):
     reserve_parser.add_argument("--expect", required=True, help="trusted inventory ID")
     reserve_parser.add_argument("--output", help="new private reserve.lifeboat (default dry run)")
     reserve_parser.add_argument("--details", action="store_true", help="show private exposed paths")
+    compact = sub.add_parser("compact", help="measure or save a smaller verified .lifeboat copy")
+    compact.add_argument("bundle", help="a full or reserve bundle, never a transfer ZIP")
+    compact.add_argument("--expect", required=True, help="trusted ID of this exact inventory")
+    compact.add_argument(
+        "--output", help="new archive only if smaller. Keep the original for handoff checks"
+    )
     salvage_parser = sub.add_parser(
         "salvage", help="match whole files in damaged backups or ordinary ZIPs"
     )
@@ -174,6 +181,9 @@ def main(argv=None):
             details=args.details,
         )
         success = report["status"] in ("ready", "saved", "already-covered")
+    elif args.command == "compact":
+        report = compact_bundle(args.bundle, expect=args.expect, output=args.output)
+        success = report["status"] in ("ready", "saved", "unchanged")
     elif args.command == "salvage":
         report = salvage(
             args.inventory,

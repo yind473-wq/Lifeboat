@@ -345,6 +345,17 @@ async function recheckSelection(target, archives, expected, preview, progress, m
   return { recovered, report, sources };
 }
 
+function recoveryMetadata(target) {
+  const manifest = {
+    schema: "lifeboat.bundle.v1",
+    name: "Recovered project",
+    sensitiveFilesIncluded: target.data.sensitiveFilesIncluded,
+    files: target.data.files,
+    omitted: target.data.omitted,
+  };
+  return enc.encode(JSON.stringify(manifest));
+}
+
 async function rebuildRecovery(target, archives, expected, preview, progress) {
   const { recovered, report } = await recheckSelection(
     target,
@@ -354,14 +365,7 @@ async function rebuildRecovery(target, archives, expected, preview, progress) {
     progress,
     preview.mapping,
   );
-  const manifest = {
-    schema: "lifeboat.bundle.v1",
-    name: "Recovered project",
-    sensitiveFilesIncluded: target.data.sensitiveFilesIncluded,
-    files: target.data.files,
-    omitted: target.data.omitted,
-  };
-  const meta = enc.encode(JSON.stringify(manifest));
+  const meta = recoveryMetadata(target);
   if (meta.length > META_LIMIT) throw Error("清单过大。");
   const zip = writeZip([
     { path: "lifeboat.json", bytes: meta },

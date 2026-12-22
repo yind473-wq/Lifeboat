@@ -72,11 +72,12 @@ lifeboat verify ../project.lifeboat
 | `rescue INVENTORY SOURCES…` | `rescue` | `ready` 或 `recovered` |
 | `salvage INVENTORY SOURCES… --expect ID` | `salvage` | `ready` 或 `recovered`。来源包完整性始终未确认 |
 | `reserve INVENTORY SOURCES… --expect ID` | `reserve` | `ready`、`saved` 或无需新增文件的 `already-covered` |
+| `compact BUNDLE --expect ID` | `compact_bundle` | `ready`、已回读的 `saved` 或没有更小副本的 `unchanged`。仅 `saved` 会创建文件 |
 | `replay INVENTORY SOURCES… --expect ID --receipt JSON --result FILE` | `replay_recovery` | `passed`，计划和恢复结果均 `matched` |
 | `restore BUNDLE --expect ID --output FILE` | `restore_bundle` | `restored` |
 | `schema NAME` | `protocol_schema` | 输出本地 Draft 2020-12 Schema |
 
-`rescue`、`salvage`、`reserve` 不带 `--output` 时只预演。写入均要 `--expect`，目标必须为新文件，父目录须支持硬链接。`triage` 缩小范围后另有自己的编号，详见[组件案例](docs/CASES.md)。`schema` 支持 `inventory`、`contract`、`drill`、`recovery`、`reserve` 和 `triage`。JSON Schema 只检查结构，字节、路径冲突及跨字段关系由实现复核。集成时识别 `schema` 再判断状态，拒绝未知成功声明。
+`rescue`、`salvage`、`reserve`、[`compact`](docs/STORAGE.md) 不带 `--output` 时只预演。写入均要 `--expect`，目标必须为新文件，父目录须支持硬链接。`triage` 缩小范围后另有自己的编号，详见[组件案例](docs/CASES.md)。`schema` 支持 `inventory`、`contract`、`drill`、`recovery`、`reserve`、`compact` 和 `triage`。JSON Schema 只检查结构，字节、路径冲突及跨字段关系由实现复核。集成时识别 `schema` 再判断状态，拒绝未知成功声明。
 
 ## Python 示例
 

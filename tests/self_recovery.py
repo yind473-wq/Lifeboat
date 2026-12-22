@@ -80,10 +80,18 @@ def trial(temp, wheel):
     )
     evidence = temp / "receipt.json"
     evidence.write_bytes(json.dumps(receipt).encode())
-    replay = lb.replay_recovery(evidence, reference, inputs[::-1], expect=pin, result=bundle)
+    compact = temp / "compact.lifeboat"
+    probe = lb.compact_bundle(bundle, expect=pin)
+    size = lb.compact_bundle(bundle, expect=pin, output=compact)
+    require(
+        probe["status"] == "ready" and size == {**probe, "status": "saved", "readback": "passed"},
+        size,
+    )
+    require(compact.stat().st_size < bundle.stat().st_size, "expected compressible project")
+    replay = lb.replay_recovery(evidence, reference, inputs[::-1], expect=pin, result=compact)
     require(replay["status"] == "passed", replay)
     restored = temp / "project.zip"
-    unpack = lb.restore_bundle(bundle, expect=pin, output=restored)
+    unpack = lb.restore_bundle(compact, expect=pin, output=restored)
     require(unpack["status"] == "restored", unpack)
     project = temp / "recovered"
     project.mkdir(mode=0o700)
@@ -117,7 +125,7 @@ def trial(temp, wheel):
     spec = (project / "FORMAT.md").read_text(encoding="utf-8")
     for key in ("inventory_id", "contract_id", "plan_id"):
         require(example[key] in spec, f"outdated example value for {key}")
-    for note in ("SDK.md", "MCP.md"):
+    for note in ("SDK.md", "MCP.md", "docs/STORAGE.md"):
         require(example["inventory_id"] in (project / note).read_text(encoding="utf-8"), note)
     return {
         "commit": source["commit"],
@@ -128,6 +136,7 @@ def trial(temp, wheel):
         "single_input_coverage": available,
         "single_input_writes": 0,
         "recovered_from_moved_paths": receipt["counts"]["remapped"],
+        "compact": size,
         "git_archive_equal": True,
         "reversed_input_replay": replay["status"],
         "offline_page_rebuild_equal": True,

@@ -2,6 +2,7 @@
 
 import json
 import re
+import statistics
 import unittest
 from pathlib import Path
 
@@ -24,6 +25,42 @@ def json_example(name):
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_storage_claims_use_the_same_transport_for_both_sizes(self):
+        pins = json.loads(document("benchmarks/revisions/cases.json"))
+        report = json.loads(document("benchmarks/results/revisions.json"))
+        page = document("docs/STORAGE.md")
+        self.assertEqual(report["strict_gates"], {"incomplete": 8, "passed": 7})
+        self.assertEqual(set(pins), set(report["projects"]))
+        self.assertEqual(len(pins), 5)
+        for distance in ("near", "far"):
+            ratios = {"stored": [], "compact": []}
+            for repo, data in report["projects"].items():
+                target = data["revisions"]["target"]
+                for name, item in data["revisions"].items():
+                    self.assertEqual(item["commit"], pins[repo][name]["commit"])
+                    self.assertEqual(item["retained"] + item["omitted"], item["tracked"])
+                    self.assertEqual(
+                        item["strict_gate"], "incomplete" if item["omitted"] else "passed"
+                    )
+                pair = data["measures"][distance]
+                trials = pair["single_loss_trials"]
+                self.assertCountEqual([r["lost"] for r in trials], ["new", "old", "reserve"])
+                self.assertTrue(
+                    all(
+                        r["compact_sources_same_output"]
+                        and r["bytes_equal"]
+                        and r["replay"] == "passed"
+                        for r in trials
+                    )
+                )
+                self.assertFalse(pair["old_only_output_written"])
+                for kind in ratios:
+                    value = 100 * pair[f"reserve_{kind}_bytes"] / target[f"full_{kind}_bytes"]
+                    ratios[kind].append(value)
+                    self.assertIn(f"{value:.3f}%", page)
+            for values in ratios.values():
+                self.assertIn(f"**{statistics.median(values):.3f}%**", page)
+
     def test_local_markdown_links_exist(self):
         for folder in (ROOT, ROOT / "docs"):
             for src in folder.glob("*.md"):

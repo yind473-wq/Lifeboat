@@ -43,7 +43,8 @@ function renderChanges(report) {
 
 // The saved reference always belongs to the last successfully verified artifact.
 let record = null;
-function setRecord(value, original = false) {
+function setRecord(value, original = false, envelope = null) {
+  resetCompact(original ? envelope : null);
   record = value;
   $("inventoryId").textContent = record?.summary.inventory_id || "";
   $("record").hidden = !record;
@@ -83,6 +84,8 @@ function invalidateRecovery() {
   preview = null;
   $("reserveCard").hidden = $("reserveDownload").disabled = true;
   $("reserveStatus").textContent = "";
+  $("reservePinBox").hidden = true;
+  $("reserveId").textContent = "";
   $("coverage").hidden = true;
   $("rescue").classList.remove("active-work");
   $("rescueDownload").disabled = true;
@@ -209,7 +212,14 @@ function showRecovery(target, report, donorIds, reserve) {
       " 份不同内容，备用包共 " +
       reserve.size.toLocaleString("zh-CN") +
       " 字节。" +
-      (reserve.size >= target.summary.bytes ? "对这个项目，直接多存一份完整恢复包也很合适。" : "");
+      (reserve.fullSize
+        ? "同样未压缩的完整恢复包共 " +
+          reserve.fullSize.toLocaleString("zh-CN") +
+          " 字节。" +
+          (reserve.size >= reserve.fullSize
+            ? "备用包没有更小，建议另存一份完整恢复包。"
+            : "备用包节省 " + (reserve.fullSize - reserve.size).toLocaleString("zh-CN") + " 字节。")
+        : "");
   }
   $("coverageTitle").textContent =
     "可找回 " + report.available_files + " / " + report.target.files + " 个文件";
@@ -308,6 +318,8 @@ async function runRecovery(mode = "plan") {
         progressText,
       );
       download(result.zip, "application/zip", "reserve.lifeboat");
+      $("reserveId").textContent = preview.reserve.expected.summary.inventory_id;
+      $("reservePinBox").hidden = false;
       $("reserveStatus").textContent =
         "备用包复核通过。模拟逐份丢失，" +
         result.trials +

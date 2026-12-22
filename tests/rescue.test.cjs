@@ -33,6 +33,17 @@ const cli = (...args) =>
   );
 const plain = (object) => JSON.parse(JSON.stringify(object));
 async function test(dir) {
+  // A runtime without CompressionStream must keep ordinary ZIP export usable.
+  assert.equal(run("compressionAvailable()"), false);
+  await assert.rejects(run("compactCopy({}, [])"), /浏览器不支持/);
+  const fixture =
+    'const one = [{path:"item",bytes:new Uint8Array([1])}];const checkedCopy=writeZip(one);';
+  run(fixture);
+  await run("verifyCompactCopy(checkedCopy, one)");
+  await assert.rejects(
+    run('verifyCompactCopy(checkedCopy, [{path:"item",bytes:new Uint8Array([2])}])'),
+    /副本内容不符/,
+  );
   const filtered = await run(
     "(async()=>{const marker=enc.encode('api_key='+'m'.repeat(20));const raw=new Uint8Array(262180);raw.set(marker,262140);const files=[entry('normal.rs',enc.encode('main')),entry('fake.bin',new Uint8Array([80,75,3,4])),entry('opaque.data',raw),entry('private.lifeboat',enc.encode('hidden'))];const report=scan(files,'test'); const output=await makeTransfer(files,report,{});const part=(await readZip(output.zip)).find(f=>f.path==='project.lifeboat');return (await verifyBundle(await readZip(new Blob([part.bytes]),true))).manifest;})()",
   );

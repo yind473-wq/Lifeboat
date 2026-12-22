@@ -80,6 +80,18 @@ class SDKTests(unittest.TestCase):
         self.assertEqual(verify_handoff(self.bundle, self.sidecar)["binding"], "passed")
         self.assertEqual(self.call("handoff", self.bundle, self.sidecar)[0], 0)
 
+    def test_compacting_preserves_logical_id_but_not_the_handoff_binding(self):
+        pin = self.call("inventory", self.bundle)[1]["inventory_id"]
+        copy = self.root / "small.lifeboat"
+        self.assertEqual(self.call("compact", self.bundle, "--expect", "bad")[0], 1)
+        args = ("compact", self.bundle, "--expect", pin)
+        self.assertEqual(self.call(*args)[1]["status"], "ready")
+        code, report = self.call(*args, "--output", copy)
+        self.assertEqual((code, report["status"]), (0, "saved"))
+        self.assertEqual(self.call("inventory", copy)[1]["inventory_id"], pin)
+        self.assertEqual(self.call("handoff", copy, self.sidecar)[1]["binding"], "failed")
+        self.assertEqual(self.call("handoff", self.bundle, self.sidecar)[1]["binding"], "passed")
+
     def test_handoff_tamper(self):
         self.sidecar.write_text("{}", encoding="utf-8")
         self.assertEqual(self.call("handoff", self.bundle, self.sidecar)[0], 1)

@@ -12,6 +12,7 @@ from .output import restore_bundle
 from .protection import reserve
 from .protocol import protocol_schema
 from .recovery import inventory_bundle, rescue
+from .repack import compact_bundle
 from .replay import replay_recovery
 from .salvage_zip import salvage
 from .verify import PROFILES
@@ -20,6 +21,7 @@ from .vite import vite_contract
 
 __version__ = "1.1.0.dev0"
 __all__ = [
+    "compact_bundle",
     "snapshot_repository",
     "triage",
     "drill_repository",

@@ -265,11 +265,15 @@ def check_recovery(page, work):
     expect(page.locator("#reserveStatus")).to_contain_text("3 种情况下")
     spec = cli("reserve", inventory, a, b, "--expect", pin)
     assert cli("inventory", extra)["inventory_id"] == spec["reserve_inventory_id"]
+    expect(page.locator("#reserveId")).to_have_text(spec["reserve_inventory_id"])
+    expect(page.locator("#reserveInfo")).to_contain_text(f"{out.stat().st_size:,} 字节")
+    expect(page.locator("#reserveInfo")).to_contain_text(f"{extra.stat().st_size:,} 字节")
     repaired = cli(
         "rescue", inventory, extra, b, "--expect", pin, "--output", work / "repeated.lifeboat"
     )
     assert repaired["readback"] == "passed"
     page.locator("#donors").set_input_files(extra)
+    expect(page.locator("#reserveId")).to_have_text("")
     page.locator("#rescueRun").click()
     expect(page.locator("#lossSummary")).to_contain_text("仍能恢复全部文件")
     expect(page.locator("#reserveCard")).to_be_hidden()
@@ -385,6 +389,56 @@ def check_salvage(page, work, inventory, pin, known, project):
     expect(page.locator("#salvageMode")).not_to_be_checked()
 
 
+def check_compact(page, work, source):
+    """Share no mutable state between the last verified project and the new copy."""
+    pin = cli("inventory", source)["inventory_id"]
+    page.locator("#compactPanel summary").click()
+    page.locator("#compactMeasure").click()
+    expect(page.locator("#compactStatus")).to_contain_text("逐项复核通过")
+    field = page.locator("#compactPin")
+    submit = page.locator("#compactDownload")
+    expect(submit).to_be_disabled()
+    field.fill("f" * 64)
+    expect(submit).to_be_disabled()
+    expect(page.locator("#compactFeedback")).to_contain_text("编号不符")
+    field.fill(pin)
+    expect(submit).to_be_enabled()
+    page.locator("#compactClear").click()
+    expect(field).to_have_value("")
+    expect(submit).to_be_hidden()
+    page.locator("#compactMeasure").click()
+    expect(page.locator("#compactChoice")).to_be_visible()
+    field.fill(pin)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    submit.click()
+    expect(submit).to_be_enabled()
+    copy = work / "compact.lifeboat"
+    page.once("dialog", lambda dialog: dialog.accept())
+    download(page, "#compactDownload", copy, copy.name)
+    expect(submit).to_be_hidden()
+    assert copy.stat().st_size < source.stat().st_size
+    assert cli("inventory", copy)["inventory_id"] == pin
+    python_copy = work / "python.lifeboat"
+    result = cli("compact", source, "--expect", pin, "--output", python_copy)
+    assert result["status"] == "saved"
+    with zipfile.ZipFile(source) as original:
+        for file in (copy, python_copy):
+            with zipfile.ZipFile(file) as reduced:
+                assert set(reduced.namelist()) == set(original.namelist())
+                for name in original.namelist():
+                    assert reduced.read(name) == original.read(name)
+    page.locator("#zip").set_input_files(copy)
+    expect(page.locator("#inventoryId")).to_have_text(pin)
+    page.locator("#compactPanel summary").click()
+    page.locator("#compactMeasure").click()
+    expect(page.locator("#compactStatus")).to_contain_text("没有变小")
+    expect(submit).to_be_hidden()
+    page.locator("#zip").set_input_files(python_copy)
+    expect(page.locator("#inventoryId")).to_have_text(pin)
+    expect(page.locator("#compactChoice")).to_be_hidden()
+    expect(page.locator("#compactStatus")).to_have_text("")
+
+
 def check_demo(page, work):
     expect(page.locator("#status")).to_contain_text("等待导入")
     page.locator("#demo").click()
@@ -399,6 +453,7 @@ def check_demo(page, work):
     expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
     # An intact archive cannot supply assets missing from the original.
     expect(page.locator("#issues")).to_contain_text("assets/missing.png")
+    check_compact(page, work, demo)
     restored_demo = work / "restored-project.zip"
     download(page, "#restore", restored_demo, restored_demo.name)
     with zipfile.ZipFile(restored_demo) as z:
@@ -411,6 +466,7 @@ def check_transfer_import(page, transfer, original):
     # The exported ZIP was renamed to transfer.zip. Detect it by its contents.
     page.locator("#zip").set_input_files(str(transfer))
     expect(page.locator("#status")).to_contain_text("迁移包校验完成")
+    expect(page.locator("#compactPanel")).to_be_hidden()
     expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
     expect(page.locator("#ctx-goal")).to_have_value("")
     restored = transfer.with_name("restored-transfer.zip")

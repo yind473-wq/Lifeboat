@@ -4,7 +4,8 @@
 - Plan and reconstruct a complete reference across up to eight backups. Explicit salvage supports intact members from ordinary or damaged ZIPs. Replay completed receipts against the inputs and output.
 - Identify content exposed to a single logical source loss and build a private whole-file reserve. Check each possible single loss again after writing it.
 - Declare entrypoint dependencies, import Vite build manifests and trace missing files through dependency chains. Evaluate a component without changing whole-project status.
-- Ship a typed Python SDK, six JSON Schemas, a pinned-contract GitHub Action and two additional read-only MCP tools.
+- Ship a typed Python SDK, seven JSON Schemas, a pinned-contract GitHub Action and two additional read-only MCP tools.
+- Measure storage for [15 public revisions](docs/STORAGE.md). Optionally compact one full or reserve archive in the browser or CLI. Verify every original member and keep the input untouched for exact-byte handoffs.
 - Reorganize the offline mobile UI around backup, recovery and comparison. Verify transfer ZIPs directly, restore retained contents exactly and offer an empty-by-default file selection for limited sharing.
 - Bound and stream archive checks, reduce Git process creation, refuse to replace existing CLI outputs and test interruption on isolated fixtures.
 - Exercise real local HTTP interactions and rebuild the tool from two incomplete source archives. Publish methodology and raw [evaluation data](docs/EVALUATION.md).

@@ -2,6 +2,8 @@
 
 **Can you recover the files you expect to have, even after a service closes?** Lifeboat records an independent inventory of paths, byte lengths, SHA-256 hashes and omissions. It can reconstruct those files from different backups, including renamed copies, or tell you exactly what is still missing.
 
+For a smaller separate copy, use `lifeboat compact backup.lifeboat --expect "$PIN"` to measure the result, then add `--output smaller.lifeboat`. Only `saved` writes a new file. The reserve has its own inventory ID. Keep the original for any exact-byte handoff. The [storage study](STORAGE.md) and [raw data](../benchmarks/results/revisions.json) compare five projects across 15 public commits, without running their code.
+
 This branch contains **1.1.0.dev0**. The [previous release](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0) predates multi-backup recovery. No registry account, cloud storage or AI integration is required.
 
 ## First run

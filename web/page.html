@@ -118,6 +118,22 @@
             <code id="inventoryId" class="pin"></code>
             <div class="actions"><button id="inventory">下载恢复清单</button><button id="copyPin">复制编号</button></div>
             <p id="recordStatus" role="status"></p>
+            <details id="compactPanel" hidden>
+              <summary>节省空间 · 压缩一份副本</summary>
+              <p>保留全部归档文件和原清单。副本未加密，旧交接记录只对应原件，请保留原件。较大的包建议用电脑处理。</p>
+              <div class="actions"><button id="compactMeasure">试算可节省空间</button></div>
+              <p id="compactStatus" role="status"></p>
+              <div id="compactChoice" hidden>
+                <label class="field" for="compactPin">粘贴这份救生包另存的清单编号
+                  <input type="text" id="compactPin" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="compactFeedback">
+                </label>
+                <p id="compactFeedback" role="status"></p>
+                <div class="actions">
+                  <button class="primary" id="compactDownload" disabled>下载压缩副本</button>
+                  <button id="compactClear">放弃副本</button>
+                </div>
+              </div>
+            </details>
           </div>
           <details><summary>导出检查报告和接续说明</summary>
             <div class="actions"><button id="md">下载报告</button><button id="json">检查结果 JSON</button><button id="copy">复制 AI 接续说明</button></div>
@@ -220,6 +236,10 @@
           <p>把备用包单独存到另一台设备。丢失一份备份后，使用原始清单、其余备份和备用包恢复。备用包未加密，不能单独替代完整项目。</p>
           <button id="reserveDownload" disabled>复核并下载备用包</button>
           <div class="notice" id="reserveStatus" role="status"></div>
+          <div id="reservePinBox" hidden>
+            <p>另存下方备用包编号。可在「检查与备份」导入备用包，用这个编号压缩副本。恢复项目时仍用原项目的清单和编号。</p>
+            <code class="pin" id="reserveId"></code>
+          </div>
         </div>
         <h3>文件去向</h3>
         <ul class="files" id="mapping"></ul>

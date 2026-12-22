@@ -4,7 +4,7 @@ This repository owns the versioned formats below. Compatibility depends on the `
 
 ## Bundle v1
 
-`.lifeboat` is a single-volume ZIP. Its root holds `lifeboat.json` and exactly one `project/<path>` entry per retained file. Exporters write stored entries with CRC32. A minimal interoperable example has one empty file and one excluded path.
+`.lifeboat` is a single-volume ZIP. Its root holds `lifeboat.json` and exactly one `project/<path>` entry per retained file. Default exporters write stored entries with CRC32. The optional `compact` operation chooses between stored and raw DEFLATE independently for each member, including `lifeboat.json`. It preserves all original member bytes. Archive comments, timestamps, extra fields and container identity are outside this guarantee. A minimal interoperable example has one empty file and one excluded path.
 
 ```json
 {
@@ -67,4 +67,4 @@ The [installed exercise](examples/first_recovery.py) generates these reproducibl
 | Contract | `45ecc64ff75fe35aae48ebcc12b6906491408f544bdbc105e900eb070e539306` |
 | Strict plan with both sources | `bcc2a214d5ae5547b1b55fd4b75a731055c4e480bc789e62d3e856fdff650874` |
 
-The CLI exposes [six schemas](tools/schemas) via `lifeboat schema NAME`. Validate report schema and status, then use the independent readers for cross-field, byte-level and path checks. Unknown schema versions should stop automatic recovery. The [planner](docs/ARCHITECTURE.md) defines selection and loss semantics. All of these identifiers can be recomputed by anyone. Keep trusted references outside the input set. A reproducible claim supplies neither a signature nor evidence of correct execution.
+The CLI exposes [seven schemas](tools/schemas) via `lifeboat schema NAME`. Validate report schema and status, then use the independent readers for cross-field, byte-level and path checks. Unknown schema versions should stop automatic recovery. The [planner](docs/ARCHITECTURE.md) defines selection and loss semantics. All of these identifiers can be recomputed by anyone. Keep trusted references outside the input set. A reproducible claim supplies neither a signature nor evidence of correct execution.

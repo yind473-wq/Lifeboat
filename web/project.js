@@ -159,12 +159,12 @@ async function load(list) {
   $("verifyResult").textContent = "";
   $("status").textContent = "正在本地检查…";
   try {
-    const { files, name, manifest, transfer } = await readProject(list);
+    const { files, name, manifest, transfer, original } = await readProject(list);
     sourceFiles = files;
     render(scan(files, name), manifest);
     if (manifest) {
       try {
-        setRecord(await referenceFromBundle(manifest), true);
+        setRecord(await referenceFromBundle(manifest), true, original);
       } catch {
         $("exactInfo").textContent += " 此旧版清单无法用于多包恢复。";
       }

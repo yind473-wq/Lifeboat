@@ -347,11 +347,11 @@ def checked_directory(path, budget: ReadBudget | None, *, allow_directories=Fals
         yield PayloadReader(stream, offsets, names), names
 
 
-def _info(archive, names) -> tuple[tuple[Member, ...], list, bool]:
+def _info(archive, names) -> tuple[tuple[Member, ...], list, bool, str]:
     require("lifeboat.json" in names, "manifest missing")
     require(names["lifeboat.json"].file_size <= MAX_META, "manifest too large")
     meta = io.BytesIO()
-    hash_entry(archive, "lifeboat.json", names["lifeboat.json"].file_size, meta)
+    digest = hash_entry(archive, "lifeboat.json", names["lifeboat.json"].file_size, meta)
     manifest = parse_json(meta.getvalue())
     require(
         isinstance(manifest, dict) and manifest.get("schema") == "lifeboat.bundle.v1",
@@ -366,7 +366,7 @@ def _info(archive, names) -> tuple[tuple[Member, ...], list, bool]:
     for f in files:
         info = names.get("project/" + f.path)
         require(info is not None and info.file_size == f.size, "missing or wrong-sized payload")
-    return files, omitted, manifest.get("sensitiveFilesIncluded") is not False
+    return files, omitted, manifest.get("sensitiveFilesIncluded") is not False, digest
 
 
 def hash_entry(archive: PayloadReader, name: str, length: int, sink=None) -> str:
@@ -403,6 +403,7 @@ class Bundle(FileSource):
     files: tuple[Member, ...]
     omitted: list
     private: bool
+    manifest_digest: str
 
 
 @contextmanager
