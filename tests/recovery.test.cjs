@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto'),path=require('node:path');
 const script=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').split('<script>')[1].split('</script>')[0];
-const ctx={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('for(let id of')),ctx);
+const ctx={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('// Bind browser controls')),ctx);
 const run=s=>vm.runInContext(s,ctx);let count=0;
 function check(name,files,verify){ctx.fixture=Object.entries(files);let p=run(`(()=>{let files=fixture.map(([p,t])=>entry(p,enc.encode(t)));return recoveryPlan(files,scan(files,'fixture'))})()`);assert.equal(p.status,'plan-only');verify(p.targets,p);count++;console.log('PASS',name);}
 const has=(t,c)=>t.commands.includes(c), project=(dep,scripts={build:'vite build',test:'vitest run'},extra={})=>JSON.stringify({dependencies:dep,scripts,...extra});

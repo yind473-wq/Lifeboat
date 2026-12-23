@@ -1,0 +1,33 @@
+{
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "git": "git version 2.56.1",
+  "manifests": 500,
+  "runs": 7,
+  "same_report": true,
+  "median_ms": {
+    "current": 59.436,
+    "baseline": 1052.396
+  },
+  "samples_ms": {
+    "current": [
+      50.514,
+      51.828,
+      59.436,
+      64.6,
+      61.369,
+      68.998,
+      52.946
+    ],
+    "baseline": [
+      1103.391,
+      1010.393,
+      1080.134,
+      1052.396,
+      1334.704,
+      1025.505,
+      990.341
+    ]
+  }
+}

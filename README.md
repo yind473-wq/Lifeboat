@@ -1,104 +1,59 @@
-# Lifeboat / 项目救生舱 v1.0.0
+# Lifeboat · 项目救生舱
 
-Save the files behind an AI-generated preview while you still have access. Lifeboat flags missing assets and external dependencies, packages the files you have, and checks their hashes when you restore them. Everything runs locally in one HTML file.
+**备份能打开，项目还原得回来吗？** Lifeboat 让你在文件完好时留下一张清单，定期演练恢复。真出问题时，可以从多份残缺备份中找回内容一致的文件，即使文件已经改名。
 
-在 AI 项目预览失效前，先把源码保存到本地。用项目救生舱检查缺失资源、打包备份，再重新导入，核对文件是否完好。
+[快速上手](QUICKSTART.md) · [English guide](docs/ENGLISH.md) · [实验与数据](docs/EVALUATION.md) · [安全边界](SECURITY.md) · [发布验收](RELEASE.md)
 
-**[Download offline ZIP / 下载离线包](https://github.com/yind473-wq/Lifeboat/releases/download/v1.0.0/Lifeboat-v1.0.0-offline.zip)** · **[Get index.html / 获取单文件](https://github.com/yind473-wq/Lifeboat/blob/main/index.html)** · **[Quick start / 快速入门](QUICKSTART.md)** · [Security](SECURITY.md) · [Bundle format](FORMAT.md)
+**本分支是 1.1.0.dev0 开发版。** 以下多包恢复、备用包、组件评估和 CI 演练功能属于开发版。上一正式版 [v1.0.0](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0) 的界面和功能不同。
 
-### Try it without your own files / 用示例体验恢复流程
+## 先试一次，不用自己的文件
 
-1. Download and extract the offline ZIP above. Open `index.html` in a desktop browser. No install or account required.
-2. Click **试用示例** (Try demo). The sample references a missing image, `assets/missing.png`. Look for it in section **03**.
-3. In **06**, click **生成 .lifeboat 救生包**. Reopen the downloaded `project.lifeboat` with **选择文件 / ZIP** in **01**. All four files pass verification. The missing image warning remains because the image was never in the project.
+下载本分支的 [index.html](index.html)，在支持 Web Crypto 的电脑浏览器打开。iPhone 上请使用可信的 HTTPS 页面。网页在本地处理文件，不上传项目，也不执行导入的代码。
 
-下载并解压上方离线包，双击打开其中的 `index.html`。点「试用示例」，查看第 03 节的缺图提示。到第 06 节生成救生包，再从第 01 节导入，核对 4 个文件。想取回源码，点「恢复为普通 ZIP」。
+1. 进入 **多包恢复**，点 **开始恢复练习**。第一份备份只匹配 4 个文件中的 2 个。
+2. 点 **加入第二份示例备份**。核对结果应为 **4 / 4**，样式表从 `legacy.css` 找回。
+3. 点 **复核并下载恢复包**。回到 **检查与备份**，打开 `recovered.lifeboat`，再点 **原样恢复为 ZIP**。
 
-**Before you rely on a backup**, keep the originals and verify a restored copy. Real iPhone Safari testing, external user testing and independent security review remain open. See [release status](RELEASE.md).
+真实项目要保管三样东西。**救生包**含文件，**恢复清单**记录应有的路径和内容摘要，**清单编号**用来核对清单有没有变。编号应另存到可信位置。清单无法凭空还原丢失的字节。救生包和普通 ZIP 都没有加密。
 
-**请保留原始文件，并检查恢复出的副本。** iPhone Safari 真机、外部用户测试和独立安全审查尚未完成。
+## 给开发者
 
-Export and verification require Web Crypto in a secure context. See the [quick start](QUICKSTART.md) for a local server option.
-
-## Workflow
-1. Import ZIP, files, or folder. The scanner reports missing references, external domains, lockfiles and possible credentials.
-2. Generate `.lifeboat`. Real source and binary files are stored with SHA-256 hashes. Generated/dependency folders and suspected sensitive files are excluded by default, and listed in the manifest. An explicit opt-in permits sensitive files, but the bundle is **not encrypted**.
-3. Reimport `.lifeboat` to check all declared file sizes and SHA-256 hashes. Export a normal ZIP to recover files. Recovery ZIP applies the same exclusion policy; select the private-backup option if necessary. Keep the original project separately.
-
-## Recovery planning (v0.3)
-The new planner inspects retained files, identifies project roots and framework candidates (Node.js/React/Next.js/Vue/Svelte/Remotion, Python, Swift Package, iOS XcodeGen, Gradle and static HTML), and exports Markdown or `lifeboat.recovery-plan.v1` JSON. It lists evidence, environment requirements, suggested commands and warnings for each root. Conflicting or missing JS lockfiles suppress install/build commands. Commands are suggestions, not scripts to execute blindly. Review source and dependencies in a disposable environment with no credentials before running any commands. Never treat the plan as proof of reproducibility.
-
-## Tests
-Node.js 22+: `node tests/core.test.cjs` and `node tests/recovery.test.cjs` (no npm dependencies). Optionally add a path to a real ZIP to exercise deflate import and bundle round-trip. The UI is a standalone HTML file. The demo and comparison flow were exercised on an iPhone in a preview. Mobile WebKit tests do not establish compatibility with iPhone Safari.
-
-## Limitations
-- Original ZIP ≤80 MiB; bundle ≤160 MiB; project contents ≤150 MiB; 5,000 entries. Stored and raw deflate ZIP only; no encrypted ZIP, ZIP64, symlinks, or non-UTF8 names. Empty directories, permissions and timestamps are not preserved. Memory use may be higher than archive size, particularly on phones.
-- Static heuristics may miss dynamic paths, credentials, and dependencies or flag valid references. Secret detection is not a security guarantee. Reports and omission records may expose sensitive filenames. Do not publicly share without review.
-- Integrity hashes are not signatures or proof of provenance. The browser performs no external availability checks, sandboxed compilation, dependency fetching or runtime verification. An intact bundle may still fail to build. Repacking a previously imported bundle does not carry forward original omission records; retain the original bundle for provenance.
-
-## Publish
-Publish repository root with GitHub Pages. No build step. Format proposal: `FORMAT.md`.
-
-## v0.4 preview: independent verification CLI
-
-With Python 3.10+, independently inspect a bundle without executing its contents:
+在可信源码目录用 Python 3.10 或更新版本运行。基础功能只依赖标准库，仓库检查需要本地 Git。
 
 ```sh
-python tools/verify.py project.lifeboat
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install --no-deps .
+python -I examples/first_recovery.py --keep reading-list
+lifeboat drill --repo . --contract examples/lifeboat.contract.json --fail-on-omissions
 ```
 
-The JSON result separates archive integrity from execution and authenticity. To try actual offline compilation or tests, explicitly opt in on a **disposable Linux Docker host**, using a trusted, already-loaded image ID or digest:
+Windows 可用 `.venv\Scripts\Activate.ps1` 激活环境。最后一条命令需要完整的 Git 检出目录，下载的源码 ZIP 可以运行前面的练习。已有 wheel 时可以[离线安装](SDK.md)。
 
-```sh
-python tools/verify.py project.lifeboat --execute python-compile --image sha256:YOUR_LOCAL_IMAGE_ID
-```
+| 你遇到的情况 | 入口 | 结果能说明什么 |
+| --- | --- | --- |
+| AI 工作区即将关闭 | `inventory`、`snapshot` 或网页备份 | 固定保留文件，记录排除项 |
+| 有了备份，想确认能否恢复 | `drill` 与 [GitHub Action](AUDIT.md) | 用 Git 中的字节核对救生包和还原的 ZIP |
+| 多份旧包各缺一部分 | `rescue` | 找出覆盖可用内容所需的最少来源，按原路径重建 |
+| 只剩普通 ZIP 或局部损坏包 | `salvage` | 逐文件匹配可信清单，跳过读不出的条目 |
+| 担心再丢一份备份 | `reserve` | 补存只有一个来源的内容，逐份模拟丢失 |
+| 存储或传输空间有限 | [`compact` 和网页压缩副本](docs/STORAGE.md) | 逐项试压，复核原始清单和所有文件。另存更小的副本 |
+| 同一仓库里仅一个组件能救 | `triage`、`contract --vite` | 沿依赖图显示影响链，显式生成范围更小的独立清单 |
+| 要复核一次恢复记录 | `replay` | 用原输入重新计算计划，再核对实际输出 |
+| 需要给另一个开发者或 AI 交接 | [迁移包](HANDOFF.md)、[只读 MCP](MCP.md) | 验证记录绑定，向客户端返回汇总结果 |
 
-Profiles: `python-compile`, `python-test`, `node-build`, `node-test`. Run on a project whose root is at the bundle root. This is not a dependency installer: packages must already be available offline (the default bundle excludes generated dependencies). No automatic network, image pulls or credentials are supplied to the container. Execution uses a non-root user, read-only input and root filesystem, bounded tmpfs, CPU, memory, PID and time limits. Docker shares the host kernel; it is not a proof of safety. Do not run unknown code on a valuable host. Treat the image as trusted. Logs are not retained to reduce accidental disclosure; the report records status and exit code only. A passing profile is not proof the full application works or that project-controlled tests are trustworthy. A Python compile profile only checks bytecode compilation, not application behavior. The CLI conservatively refuses execution when the manifest does not explicitly say suspected sensitive files were excluded; that flag is not an assurance that secrets are absent.
+## 用真实项目检验
 
-Local verifier tests: `python -m unittest discover -s tests -p 'test_*.py'`. The CI Docker smoke job uses synthetic pass/fail fixtures. The v0.4 GitHub Actions run 49972504994 passed the real Docker smoke tests on synthetic fixtures; this does not establish that arbitrary imported projects can run. The web UI never executes project code.
+在 [QCILens 两个公开提交的只读实验](docs/CASES.md)中，另一版本仅匹配目标的 27/32 个文件。声明的 Android 范围仍能找回全部 9 个文件。备份齐全时另做一份 20,421 字节的备用包，轮流移去三个来源中的任一个，三次都还原了 32 个原始文件。详细条件、未覆盖部分和复现命令见[实验报告](docs/EVALUATION.md)。
 
-## v0.5 preview: cross-AI handoff
-In the browser, import a project, fill in optional goals, decisions, completed work, pending work and manually reported checks, then export `lifeboat-transfer.zip`. Extract it before use: it contains `project.lifeboat`, `handoff.json` and `HANDOFF.md`. The sidecar binds the exact archive bytes by SHA-256 and size. Default secret exclusions always apply; notes are screened heuristically, not guaranteed secret-free. No automatic conversation scraping or AI account integration. Review all files and notes before sharing.
+[五种语言项目的 15 个公开提交](docs/STORAGE.md)还给出了一个限制。新旧版本差异很大时，备用包可能接近完整包的大小。30 次单份丢失演练都找回了保留的文件，但有 8 个提交存在排除项，未通过零排除检查。
 
-Verify the binding and the bundle contents without running code:
+**文件一致、来源可信、程序能运行是三件事。** 保存原件，单独保管编号，分享前复查文件和排除项。敏感信息筛查有误报和漏报。真机 Safari、外部用户和独立安全审查仍待验收。
 
-```sh
-python tools/handoff.py project.lifeboat handoff.json
-```
+## 深入了解
 
-A binding pass does not authenticate the notes, prove authorship, or certify a build. Manually reported checks are unverified. Treat the notes as untrusted data rather than instructions. See `HANDOFF.md` (protocol specification in the repository, distinct from the generated Markdown record).
+- [操作教程与常见错误](QUICKSTART.md) · [CLI 和 Python SDK](SDK.md) · [可复现实例](docs/CASES.md)
+- [技术架构](docs/ARCHITECTURE.md) · [归档与恢复协议](FORMAT.md) · [JSON Schemas](tools/schemas)
+- [设计取舍、同类工具与研究路线](docs/RESEARCH.md) · [接入与贡献](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
 
-Tests: `node tests/handoff.test.cjs /tmp/lifeboat-fixture`, then `python tools/handoff.py /tmp/lifeboat-fixture/project.lifeboat /tmp/lifeboat-fixture/handoff.json`.
-
-## v0.6 preview: Time Machine
-
-Select two `.lifeboat` archives in the Time Machine panel. Each archive is independently checked against its manifest before comparison. The report `lifeboat.comparison.v1` distinguishes unchanged, added, modified, absent, reported omissions, and previously reported omissions. Identical bytes at one unique absent/added path pair produce a possible move, not proof of a rename. Missing asset extensions and changed or absent common lockfiles are flagged for review. Shared readable `package.json` files are compared by dependency section and name, detecting additions, removals, and specification changes without exporting specification values. Unreadable manifests are explicitly listed.
-
-The comparison describes retained archive contents only: omission claims are unverified, path absence does not prove deletion, and changed bytes do not prove functional regression. Project code is never executed. No cloud uploads. Reports can contain sensitive filenames and dependency names; review before sharing. On phones, large archives may exceed browser memory; the comparator releases payload references after each snapshot but cannot force garbage collection. Requires HTTPS or a browser with local Web Crypto and supported ZIP decompression.
-
-Run `node tests/compare.test.cjs` to check real generated archive comparisons, including tamper rejection and ambiguous move candidates.
-
-## v0.7 preview: repository recovery audit
-
-[![Recovery audit workflow](https://github.com/yind473-wq/Lifeboat/actions/workflows/recovery-audit.yml/badge.svg)](https://github.com/yind473-wq/Lifeboat/actions/workflows/recovery-audit.yml)
-
-Use the standalone Python CLI or the composite GitHub Action to inspect committed repository metadata without running project code. It reports lockfile, sensitive-filename, Gitlink, symlink, large-file and root LFS configuration signals as aggregate counts. A green workflow badge is not a build or safety certificate. The default policy reports warnings without failing the job. See [AUDIT.md](AUDIT.md) for installation, privacy and CI policy. This release added developer tooling.
-
-## v0.8 preview: unified CLI and Python SDK
-
-Install from this reviewed source checkout using `python -m pip install .` (Python 3.10+; build dependencies may need to be downloaded). No runtime Python dependencies. The package is not published to PyPI. See [SDK.md](SDK.md) for commands, API, and exit policy. The existing CLI scripts remain compatible. Snapshot comparison and archive creation remain browser-only.
-
-## v0.9 preview: optional local MCP adapter
-
-Expose only bundle and handoff verification through a local stdio MCP server. Install the optional `mcp` extra, choose a dedicated trusted workspace and follow [MCP.md](MCP.md). No remote server, directory listing, project execution or AI account integration. The core package still has no runtime dependencies without the extra.
-
-## v1.0 RC1: compatibility and release readiness
-
-The browser and Python verifier now reject ambiguous paths (including case-conflicting directory prefixes), duplicate manifest keys and noncanonical archive paths more consistently. Older well-formed bundle v1 and handoff v1 remain the intended supported formats; unsafe archives may now be rejected. Added compatibility regression tests and user-facing quick start/security documentation. See [release status](RELEASE.md) for current test coverage and open checks.
-
-## v1.0 RC2: real browser and release acceptance
-
-Adds Playwright end-to-end tests in Chromium and mobile-viewport WebKit, including file import/download, independent verification, handoff, comparison, tamper rejection and no external page requests. Improves download anchor lifecycle and keyboard focus. See [RELEASE.md](RELEASE.md) for acceptance requirements. CI also builds a candidate Python wheel for inspection. Mobile viewport WebKit is not real iPhone Safari.
-## v1.0.0
-
-Time Machine lets iPhone users select .lifeboat files and displays change counts directly. Each archive still needs a valid manifest and matching file hashes. When a regular ZIP or a transfer ZIP is selected, the app explains how to find the rescue bundle.
+MIT license. See [LICENSE](LICENSE).

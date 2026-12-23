@@ -1,0 +1,10 @@
+# Development only. The base package has no runtime dependencies.
+coverage==7.18.0
+jsonschema==4.26.0
+playwright==1.66.1
+pyright==1.1.414
+ruff==0.17.8
+mcp==1.30.0
+build==1.6.1
+setuptools==84.2.1
+wheel==0.48.0

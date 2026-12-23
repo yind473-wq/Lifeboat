@@ -1,0 +1,116 @@
+{
+  "version": "1.1.0.dev0",
+  "python": "3.12.14",
+  "system": "Linux",
+  "whole_files": {
+    "seed": 53207,
+    "rounds": 168,
+    "target_files": 24,
+    "donors": [
+      2,
+      8
+    ],
+    "missing_payload_detection": {
+      "tp": 112,
+      "tn": 3920,
+      "fp": 0,
+      "fn": 0
+    },
+    "restores": {
+      "available": 84,
+      "identical": 84,
+      "incomplete": 84,
+      "spurious_outputs": 0
+    },
+    "oracle_cases_for_minimum_and_single_loss": 168,
+    "median_ms": 4.778,
+    "p95_ms": 15.079
+  },
+  "crc_damage": {
+    "rounds": 84,
+    "strict_blocked": 84,
+    "complementary": 42,
+    "identical": 42,
+    "shared_losses": 42,
+    "safely_incomplete": 42,
+    "spurious_outputs": 0
+  },
+  "git_project": {
+    "commit": "6dd8593d3cc5f2c0aa1a02ed2acab1148eb17b98",
+    "inventory_id": "f868f5c53f370e6dc31955b90e9aaa2c9eb01dca943fa550455570c6f0b96286",
+    "files": 32,
+    "bytes": 87837,
+    "reference_bytes": 4091,
+    "git_archive_equal": true,
+    "valid_subset_gap": {
+      "exact": 31,
+      "missing": 1,
+      "different": 0,
+      "extra": 0,
+      "same_omissions": true,
+      "same_sensitive_flag": true,
+      "matches": false
+    },
+    "merged_counts": {
+      "same_path": 31,
+      "remapped": 1,
+      "different": 0,
+      "missing": 0
+    },
+    "merged_bytes_equal": true,
+    "damaged_entries": {
+      "matched": 62,
+      "unreadable": 2,
+      "wrong_content": 0,
+      "skipped_length": 0
+    },
+    "salvaged_bytes_equal": true
+  },
+  "resilience": {
+    "target": "6dd8593d3cc5f2c0aa1a02ed2acab1148eb17b98",
+    "peer": "a30290fd0da89910794a0de0b873df2f38e426de",
+    "full_stored_archive_bytes": 96593,
+    "reserve_stored_archive_bytes": 20421,
+    "reserve_payload_bytes": 18774,
+    "exposed_paths": 5,
+    "unique_exposed_contents": 5,
+    "single_loss_before": false,
+    "single_loss_after": true,
+    "rebuild_after_loss": [
+      {
+        "lost": "head",
+        "identical": true,
+        "remapped": 5
+      },
+      {
+        "lost": "peer",
+        "identical": true,
+        "remapped": 0
+      },
+      {
+        "lost": "reserve",
+        "identical": true,
+        "remapped": 0
+      }
+    ]
+  },
+  "component": {
+    "project_status": "incomplete",
+    "parent_files": 32,
+    "available_from_peer": 27,
+    "requirements": {
+      "contract_id": "b48e7e2928fa28979927c016f8e3a3454d0d59bf6ca1de51c9173ce55e6aec78",
+      "status": "incomplete",
+      "entrypoints": 3,
+      "required_files": 17,
+      "unavailable": 4,
+      "affected_entrypoints": 2
+    },
+    "scope_files": 9,
+    "scope_bytes": 51926,
+    "scope_inventory_id": "a41f415de3e8c91ec3655e0f137d3693c991b6cf61a1beb37e2dfee8e81b5334",
+    "derivation_id": "3f6b68eaba4e54e0339636c7a66a42d6729ba95e1c6f7a207e3ab36965ce1863",
+    "independent_closure_bytes_equal": true,
+    "execution": "not-run"
+  }
+}

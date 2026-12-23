@@ -1,0 +1,77 @@
+{
+  "pallets/flask": {
+    "language": "Python",
+    "near": {
+      "tag": "3.1.1",
+      "commit": "7fff56f5172c48b6f3aedf17ee14ef5c2533dfd1"
+    },
+    "target": {
+      "tag": "3.1.2",
+      "commit": "2c1b30d0503cfb064f1cb252e6614a06915a362a"
+    },
+    "far": {
+      "tag": "1.0",
+      "commit": "291f3c338c4d302dbde01ab9153a7817e5a780f5"
+    }
+  },
+  "expressjs/express": {
+    "language": "JavaScript",
+    "near": {
+      "tag": "v5.2.0",
+      "commit": "4007ad103ba29f6426b2ec9eccfb1ceb792682a8"
+    },
+    "target": {
+      "tag": "v5.2.1",
+      "commit": "dbac741a49a5a64336b70c06e85c2e2706e36336"
+    },
+    "far": {
+      "tag": "4.18.2",
+      "commit": "8368dc178af16b91b576c4c1d135f701a0007e5d"
+    }
+  },
+  "BurntSushi/ripgrep": {
+    "language": "Rust",
+    "near": {
+      "tag": "14.1.0",
+      "commit": "e50df40a1967708b9781486b1c017e48040bceb0"
+    },
+    "target": {
+      "tag": "14.1.1",
+      "commit": "4649aa9700619f94cf9c66876e9549d83420e16c"
+    },
+    "far": {
+      "tag": "0.1.0",
+      "commit": "7cd02e9b7e161fb6a85c7391650d5db1f3890aa0"
+    }
+  },
+  "spf13/cobra": {
+    "language": "Go",
+    "near": {
+      "tag": "v1.9.0",
+      "commit": "5f9c40898e795a9fb0fd5ca83b6e05c3720523d1"
+    },
+    "target": {
+      "tag": "v1.9.1",
+      "commit": "40b5bc1437a564fc795d388b23835e84f54cd1d1"
+    },
+    "far": {
+      "tag": "v0.0.1",
+      "commit": "7b2c5ac9fc04fc5efafb60700713d4fa609b777b"
+    }
+  },
+  "apple/swift-argument-parser": {
+    "language": "Swift",
+    "near": {
+      "tag": "1.5.0",
+      "commit": "41982a3656a71c768319979febd796c6fd111d5c"
+    },
+    "target": {
+      "tag": "1.5.1",
+      "commit": "011f0c765fb46d9cac61bca19be0527e99c98c8b"
+    },
+    "far": {
+      "tag": "0.0.1",
+      "commit": "f6ac7b8118ff5d1bc0faee7f37bf6f8fd8f95602"
+    }
+  }
+}

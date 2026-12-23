@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto'),path=require('node:path');
 const script=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').split('<script>')[1].split('</script>')[0];
-const ctx={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('for(let id of')),ctx);
+const ctx={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('// Bind browser controls')),ctx);
 const run=s=>vm.runInContext(s,ctx);
 (async()=>{
  const out=await run(`(async()=>{let files=[entry('index.html',enc.encode('<h1>Demo</h1>')),entry('.env',enc.encode('KEY=example'))];return makeTransfer(files,scan(files,'demo'),{goal:'继续开发😀',pending:'Test offline'})})()`);
@@ -8,7 +8,66 @@ const run=s=>vm.runInContext(s,ctx);
  assert.equal(entries.length,3);let byName=Object.fromEntries(entries.map(e=>[e.path,e.bytes]));let rec=JSON.parse(Buffer.from(byName['handoff.json']).toString());
  assert.equal(rec.context.goal,'继续开发😀'); assert.equal(rec.bundle.sha256,crypto.createHash('sha256').update(byName['project.lifeboat']).digest('hex'));assert.equal(rec.bundle.bytes,byName['project.lifeboat'].length);assert.equal(rec.verification.execution,'not-run');
  ctx.inner=byName['project.lifeboat'];const verified=await run(`(async()=>verifyBundle(await readZip(new File([inner],'project.lifeboat'),true)))()`);assert.equal(verified.files.length,1);assert.equal(verified.manifest.omitted.length,1);
- assert.throws(()=>run(`normalizeContext({goal:'a'.repeat(4001)})`),/无效/); assert.throws(()=>run(`normalizeContext({goal:'sk-abcdefghijklmnopqrstuvxyz'})`),/密钥/); assert.throws(()=>run(`normalizeContext({goal:123})`),/无效/);
+ assert.throws(()=>run(`normalizeContext({goal:'a'.repeat(4001)})`),/无效/); assert.throws(()=>run(`normalizeContext({goal:'sk-'+'x'.repeat(25)})`),/密钥/); assert.throws(()=>run(`normalizeContext({goal:123})`),/无效/);
+ // Import by the v1 wrapper contents, independent of the archive name.
+ const readOuter = rows => {
+   ctx.rows = rows;
+   return run("readProject([new File([writeZip(rows)], 'renamed.ZIP')])");
+ };
+ const opened = await readOuter(entries);
+ assert.equal(opened.transfer, true);
+ assert.equal(opened.name, 'demo');
+ assert.deepEqual(Array.from(opened.files, f => f.path), ['index.html']);
+ assert.equal(opened.files[0].text, '<h1>Demo</h1>');
+ assert.equal(opened.manifest.omitted.length, 1);
+
+ const replace = (name, bytes) => entries.map(f => f.path === name ? {path:name,bytes} : f);
+ const withRecord = text => readOuter(replace('handoff.json', new TextEncoder().encode(text)));
+ await assert.rejects(withRecord('{"schema":"duplicate",'+JSON.stringify(rec).slice(1)), /重复/);
+ await assert.rejects(withRecord(' '.repeat(256*1024+1)), /256 KiB/);
+ await assert.rejects(withRecord(JSON.stringify({...rec,extra:true})), /迁移记录/);
+ await assert.rejects(withRecord(JSON.stringify({...rec,context:{...rec.context,goal:'😀'.repeat(4001)}})), /迁移记录/);
+ await assert.rejects(withRecord(JSON.stringify({...rec,verification:{...rec.verification,execution:'passed'}})), /验证声明/);
+ await assert.rejects(withRecord(JSON.stringify({...rec,bundle:{...rec.bundle,bytes:1}})), /大小/);
+ await assert.rejects(readOuter([...entries, {path:'other.txt',bytes:new Uint8Array()}]), /额外文件/);
+ for (const missing of entries) {
+   await assert.rejects(readOuter(entries.filter(f => f !== missing)), /不齐/);
+ }
+
+ // A valid sidecar digest on modified inner bytes must still fail the file-level check.
+ const modified = await run(`(async()=>{
+   const parts=await readZip(new Blob([inner]),true);
+   parts.find(f=>f.path==='project/index.html').bytes[0]^=1;
+   return new Uint8Array(await writeZip(parts).arrayBuffer());
+ })()`);
+ const rebound = {...rec,bundle:{...rec.bundle,bytes:modified.length,
+   sha256:crypto.createHash('sha256').update(modified).digest('hex')}};
+ const altered = replace('project.lifeboat',modified).map(f=>f.path==='handoff.json'
+   ? {path:f.path,bytes:new TextEncoder().encode(JSON.stringify(rebound))}:f);
+ await assert.rejects(readOuter(altered), /SHA-256 或长度校验失败/);
+
+ // Keep the integration fail-closed even for a stale or inconsistent UI selection.
+ run("const shareFiles=[entry('public', enc.encode('public')),entry('.env',enc.encode('other')),entry('archive.zip',enc.encode('other'))];const shareReport=scan(shareFiles,'private');");
+ for (const path of ['missing','.env','archive.zip']) {
+   ctx.hiddenPath = path;
+   await assert.rejects(run("verifiedSelection(shareFiles,shareReport,new Set(['public',hiddenPath]))"), /不允许分享/);
+ }
+ await assert.rejects(run("verifiedSelection(shareFiles,shareReport,new Set())"), /先选择/);
+ await assert.rejects(run("verifiedSelection([{...shareFiles[0],size:MAXZIP}],shareReport,new Set(['public']))"), /80 MiB/);
+ const only = await run("(async()=>readZip(await verifiedSelection(shareFiles,shareReport,new Set(['public']))))()");
+ assert.deepEqual(Array.from(only, f => f.path),['public']);
+ // Keep single nested archives and file selections opaque.
+ const single = await readOuter(entries.filter(f=>f.path==='project.lifeboat'));
+ assert.equal(single.files[0].path,'project.lifeboat');
+ ctx.selection = entries.map(f=>new File([f.bytes],f.path));
+ const separate = await run('readProject(selection)');
+ assert.equal(separate.files.length,3);
+ assert.ok(!separate.manifest);
+ const folder = new File([out.zip],'transfer.zip');
+ Object.defineProperty(folder,'webkitRelativePath',{value:'backup/transfer.zip'});
+ ctx.folder = folder;
+ assert.equal((await run('readProject([folder])')).files[0].path,'backup/transfer.zip');
+ await assert.rejects(run("readProject([{name:'large.zip',size:MAXZIP+1}])"), /先解压/);
  if(process.argv[2]){fs.mkdirSync(process.argv[2],{recursive:true});for(const [n,b] of Object.entries(byName))fs.writeFileSync(path.join(process.argv[2],n),b)}
- console.log('PASS handoff: exact archive binding, note round-trip, secret omission, status boundaries, validation');
+ console.log('PASS handoff: direct ZIP import, inner tamper rejection, exact archive binding, note round-trip, secret omission, status boundaries, validation');
 })().catch(e=>{console.error(e);process.exit(1)});

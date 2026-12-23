@@ -1,0 +1,13 @@
+{
+  "schema": "lifeboat.retention-signals.v1",
+  "path": "(?:^|/)(?:\\.env(?:\\.(?!(?:example|sample|template|dist)$)[^/]+)?|\\.npmrc|\\.netrc|\\.pypirc|\\.git-credentials|\\.dockercfg|\\.docker/config\\.json|id_(?:rsa|dsa|ed25519|ecdsa)|(?:credentials|secrets)(?:\\.[^/]+)?|[^/]+\\.(?:pem|key|p8|p12|pfx|jks|keystore|mobileprovision))$",
+  "reserve": "(?:^|/)lifeboat-reserve-[0-9]+/",
+  "content": [
+    "-----BEGIN (?:[A-Z0-9 ]{1,24} )?PRIVATE KEY-----",
+    "\\b(?:sk-[A-Z0-9_-]{20}|gh[pousr]_[A-Z0-9_]{20}|github_pat_[A-Z0-9_]{20}|AKIA[A-Z0-9]{16})",
+    "(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)[\"']?[ \\t\\r\\n]{0,16}[:=][ \\t\\r\\n]{0,16}(?!(?:process\\.env\\b|os\\.(?:environ|getenv)\\b|[A-Z_$][A-Z0-9_$]{0,63}\\())[\"']?[A-Z0-9_+/=.-]{12}",
+    "://[A-Z0-9._+-]{1,64}:[A-Z0-9_%!./+=-]{6,160}@",
+    "authorization[\"']?[ \\t]{0,8}[:=][ \\t]{0,8}[\"']?bearer[ \\t]{1,8}[A-Z0-9_+/=.-]{12}"
+  ],
+  "overlap": 512
+}

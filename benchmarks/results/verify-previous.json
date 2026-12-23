@@ -1,0 +1,196 @@
+{
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "runs": 7,
+  "results": [
+    {
+      "version": "current",
+      "files": 1,
+      "bytes_each": 67108864,
+      "median": {
+        "ms": 72.717,
+        "peak_kib": 14864,
+        "write_chars": 0
+      },
+      "samples": [
+        {
+          "ms": 68.639,
+          "peak_kib": 14860,
+          "write_chars": 0
+        },
+        {
+          "ms": 72.717,
+          "peak_kib": 14868,
+          "write_chars": 0
+        },
+        {
+          "ms": 70.383,
+          "peak_kib": 14864,
+          "write_chars": 0
+        },
+        {
+          "ms": 68.305,
+          "peak_kib": 14864,
+          "write_chars": 0
+        },
+        {
+          "ms": 81.412,
+          "peak_kib": 14868,
+          "write_chars": 0
+        },
+        {
+          "ms": 83.394,
+          "peak_kib": 14860,
+          "write_chars": 0
+        },
+        {
+          "ms": 75.401,
+          "peak_kib": 14868,
+          "write_chars": 0
+        }
+      ]
+    },
+    {
+      "version": "baseline",
+      "files": 1,
+      "bytes_each": 67108864,
+      "median": {
+        "ms": 243.017,
+        "peak_kib": 78336,
+        "write_chars": 67108868
+      },
+      "samples": [
+        {
+          "ms": 334.395,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        },
+        {
+          "ms": 289.398,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        },
+        {
+          "ms": 264.232,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        },
+        {
+          "ms": 176.209,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        },
+        {
+          "ms": 243.017,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        },
+        {
+          "ms": 105.799,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        },
+        {
+          "ms": 103.106,
+          "peak_kib": 78336,
+          "write_chars": 67108868
+        }
+      ]
+    },
+    {
+      "version": "current",
+      "files": 2000,
+      "bytes_each": 128,
+      "median": {
+        "ms": 29.964,
+        "peak_kib": 17280,
+        "write_chars": 0
+      },
+      "samples": [
+        {
+          "ms": 27.561,
+          "peak_kib": 17280,
+          "write_chars": 0
+        },
+        {
+          "ms": 29.622,
+          "peak_kib": 17280,
+          "write_chars": 0
+        },
+        {
+          "ms": 29.964,
+          "peak_kib": 17280,
+          "write_chars": 0
+        },
+        {
+          "ms": 32.855,
+          "peak_kib": 17280,
+          "write_chars": 0
+        },
+        {
+          "ms": 35.355,
+          "peak_kib": 17276,
+          "write_chars": 0
+        },
+        {
+          "ms": 27.778,
+          "peak_kib": 17280,
+          "write_chars": 0
+        },
+        {
+          "ms": 30.31,
+          "peak_kib": 17280,
+          "write_chars": 0
+        }
+      ]
+    },
+    {
+      "version": "baseline",
+      "files": 2000,
+      "bytes_each": 128,
+      "median": {
+        "ms": 200.001,
+        "peak_kib": 14980,
+        "write_chars": 256004
+      },
+      "samples": [
+        {
+          "ms": 200.001,
+          "peak_kib": 14972,
+          "write_chars": 256004
+        },
+        {
+          "ms": 188.708,
+          "peak_kib": 14980,
+          "write_chars": 256004
+        },
+        {
+          "ms": 386.551,
+          "peak_kib": 14980,
+          "write_chars": 256004
+        },
+        {
+          "ms": 198.123,
+          "peak_kib": 14988,
+          "write_chars": 256004
+        },
+        {
+          "ms": 205.705,
+          "peak_kib": 14984,
+          "write_chars": 256004
+        },
+        {
+          "ms": 176.084,
+          "peak_kib": 14976,
+          "write_chars": 256004
+        },
+        {
+          "ms": 216.127,
+          "peak_kib": 14996,
+          "write_chars": 256004
+        }
+      ]
+    }
+  ]
+}

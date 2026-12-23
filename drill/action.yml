@@ -1,0 +1,30 @@
+name: Lifeboat restore rehearsal
+description: Verify an offline restore against the checked-out commit without running project code.
+inputs:
+  contract:
+    description: Optional repository-relative path to a dependency contract.
+    default: ''
+  expect-contract:
+    description: Separately reviewed contract ID. Leave unset to check the supplied contract without a pin.
+    default: 'unbound'
+  fail-on-omissions:
+    description: Return a failure if any tracked entry was excluded.
+    default: 'false'
+outputs:
+  report:
+    description: Temporary file containing aggregate, path-free JSON evidence.
+    value: ${{ steps.drill.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: drill
+      shell: bash
+      env:
+        LIFEBOAT_CONTRACT: ${{ inputs.contract }}
+        LIFEBOAT_EXPECT_CONTRACT: ${{ inputs.expect-contract }}
+        LIFEBOAT_STRICT: ${{ inputs.fail-on-omissions }}
+      run: |
+        set -euo pipefail
+        report=$(mktemp "$RUNNER_TEMP/lifeboat-drill-XXXXXXXX")
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        python3 -I "$GITHUB_ACTION_PATH/run.py" > "$report"

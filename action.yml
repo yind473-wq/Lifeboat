@@ -17,6 +17,6 @@ runs:
         LIFEBOAT_FAIL_ON: ${{ inputs.fail-on }}
       run: |
         set -eu
-        REPORT="$RUNNER_TEMP/lifeboat-audit.json"
+        REPORT=$(mktemp "$RUNNER_TEMP/lifeboat-audit-XXXXXXXX")
         echo "report=$REPORT" >> "$GITHUB_OUTPUT"
-        python3 -I "$GITHUB_ACTION_PATH/tools/audit.py" --repo "$GITHUB_WORKSPACE" --output "$REPORT" --fail-on "$LIFEBOAT_FAIL_ON"
+        python3 -I "$GITHUB_ACTION_PATH/tools/audit.py" --repo "$GITHUB_WORKSPACE" --fail-on "$LIFEBOAT_FAIL_ON" > "$REPORT"

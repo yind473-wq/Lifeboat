@@ -1,31 +1,50 @@
-# Security and trust model
+# 安全模型与内部审查
 
-Lifeboat treats imported archives, project source, handoff records and reports
-as untrusted data. The browser does not execute imported code or upload files.
-The CLI verifies archive content before optional execution. The MCP server is
-local, read-only and logically scoped to a dedicated directory; it is not an
-OS sandbox. Read MCP.md and SDK.md before integration.
+适用范围为本分支 1.1.0.dev0。以下是开发过程中的审查与测试结论。尚未接受独立安全审计。请始终保留原件，在空目录和可丢弃环境中验证副本。
 
-Integrity is not authenticity. A malicious author can rewrite an archive and
-its hashes. A passing offline execution profile does not prove an application
-works, or that executing it is safe. Run untrusted code only on a disposable
-isolated host; Docker shares the host kernel. Do not supply credentials.
+## 决策边界
 
-The default secret exclusion is heuristic, not a secret scanner. Archives are
-unencrypted. Review all outputs before sharing; keep your original project
-and do not use the only copy for testing. Repacking can lose omission history.
+| 已验证的事实 | 仍然未知的事实 |
+| --- | --- |
+| 归档声明的文件与长度、CRC 和 SHA-256 一致 | 编写者、来源、清单是否漏掉文件、代码是否可信 |
+| 另存的编号与恢复目标一致 | 当初记录目标时是否完整、该编号是否来自可信渠道 |
+| 两次重算给出同一计划和相符的输出 | 谁在何时运行了程序、原报告是否由该人签署 |
+| 所声明的入口依赖全部可获得 | 图有没有遗漏、远程服务和构建过程能否正常运行 |
+| 单个逻辑来源消失后可以重新规划 | 两个包是否真的存放在独立设备，是否会同时损坏 |
 
-## Reporting
+先从已知正确的提交或完整副本建立参考。清单和编号分开保管。任何能修改项目、清单和编号三者的人都可以制造一致的结果。对于 CI，把执行代码、检查策略和参考编号放进受保护的配置。输入的哈希、项目名、功能说明与 AI 交接记录一律视为数据。
 
-Use the repository's private vulnerability reporting option if enabled.
-Otherwise open an issue describing only the general class of problem and
-request a private contact method. Do not post secrets, private source or
-working exploits publicly. This is a volunteer preview project; no response
-time or security certification is promised.
+## 审查记录
 
-## RC scope
+| 观察 | 已采取措施 | 剩余风险和验证入口 |
+| --- | --- | --- |
+| 解压长度可能被通用读取器截断，目录与本地记录也可能矛盾 | 目录大小预检、逐记录范围和类型检查、读取完整 DEFLATE 流、复制时再次检查 | 拒绝部分旧 ZIP。浏览器解压依赖平台原生实现。见[流测试](tests/test_streams.py)和[协议上限](FORMAT.md) |
+| 大小写和不同 Unicode 表示可能覆盖同一路径 | 检查路径树每一层，拒绝重名、前缀冲突、链接、特殊文件及上级路径 | 文件系统还有设备名、尾随空格、路径长度及视觉混淆等差异。请先检查目标平台 |
+| 局部损坏的备份既不能整包信任，也可能含可用数据 | 严格验证仍失败。只有显式抢救才接受结构可读的候选，用外部编号确认的清单逐项比对 | 无法恢复损坏的字节片段或缺失中央目录。见[抢救测试](tests/test_salvage.py) |
+| 权限、磁盘不足、并发写入与意外退出 | 同目录私有暂存、回读、文件同步、硬链接创建最终路径。目标已存在时停止 | 需要受信任的父目录和支持硬链接的文件系统。突然断电的持久性依赖操作系统。见[实测](benchmarks/results/limits.json) |
+| 修改依赖声明可以掩盖缺失 | 演练接受独立的图编号，导出子范围需要两个编号和显式入口 | 必须保护工作流自身和编号。子范围的成功不代表父项目完整。见[接入测试](tests/test_actions.py) |
+| 自动筛查漏掉了真实可能出现的格式 | 浏览器和 Git 共用基础特征，迁移另排除可识别的嵌套压缩包，精简分享从空选择开始 | [合成样本](benchmarks/results/privacy.json)中有 4 个漏报、3 个误报。请人工复查内容和名称 |
+| 旧构建目录可能把早已删除的模块打进 wheel | 限定输入、全新目录两次构建、比较安装负载和成品字节 | 构建器和依赖仍需信任。固定版本不能证明供应链安全。见[构建检查](scripts/build_wheel.py) |
 
-The RC tightens path validation and duplicate JSON key handling. Old
-well-formed v1 bundles remain supported; ambiguous or unsafe older archives
-may now be rejected. Unicode comparison can vary by platform/version, and
-the format does not guarantee extraction on every filesystem.
+## 文件、隐私与网络
+
+- 网页本身不上传导入的文件，不执行导入的脚本，也不主动探测外部地址。下载的单文件包含内联 CSP 摘要。托管页面的运营者仍可替换页面和 CSP。处理机密资料前，独立核对来源并在离线可信环境使用。浏览器扩展、剪贴板、系统缓存、同步目录、下载历史和手动点击外链仍受各自策略管辖。
+- 救生包、备用包、迁移包、清单、报告、复制的文字和普通 ZIP **没有加密**。清单含排除路径和尺寸，摘要可能揭示已知项目或小文件的存在。`--details` 还会输出路径映射和依赖链。普通验证错误可能包含本地文件名。勿把私有报告粘贴到公共 issue。
+- 默认筛查使用内置名称和内容模式。7 字符密码、编码值、分段拼接、UTF-16 文本都出现过漏报。占位符与名为 `secrets.md` 的说明可能被误排除。未检查所有二进制格式或嵌套压缩内容。网页对已识别的大文本有额外限制。Git 和网页的目录排除策略不同。
+- **只分享我选中的文件** 会重新应用迁移筛查，只写出勾选文件的原始字节和相对路径。工具不会附加清单、交接说明或其他文件名。所选文件本身、父目录名及内嵌数据仍可能透露私人信息。可识别的嵌套压缩包不会进入该模式。单独备份、原样恢复和完整迁移均有各自的导出规则。
+- 如曾公开敏感凭据，请通过相应服务撤销或轮换。删除本地归档无法收回已传播的副本。
+- [压缩副本](docs/STORAGE.md)保留所有归档文件和整个原始清单，可能含私密内容、排除路径和未识别的字段。它不会重新筛查或加密。ZIP 元数据和归档哈希会改变。旧迁移记录仍需原件。网页试算可能同时保留原件和候选副本，请在可信设备上操作并及时放弃不需要的副本。
+
+## 操作与故障处理
+
+**本地前提。** 信任 Git 可执行文件、仓库配置、对象库、操作系统和临时目录。仅在可信根目录运行源码里的命令。检查其他项目时使用已安装的 `python -I -m lifeboat_recovery` 或独立固定的 Action。已禁用 Git 协议、懒加载、替换对象和文件监视器。项目输入始终以字节和元数据读取。仍应将不熟悉的 Git 仓库及大归档放进受限的临时系统。使用当前版本的 Python、Git 和浏览器。
+
+**写入。** 恢复命令只生成新文件。不要直接解压覆盖工作区。保存原文件及清单，在新位置检查新包，确认后再手动切换。CLI 临时文件和最终文件位于同一个可信目录。操作系统突然终止进程时可能留下 `.lifeboat-*.partial`，其中可能有完整的私人数据。先确认没有操作正在进行，核对最终文件，再单独处理残留，不要自动批量删除。硬链接不可用时换到本机支持该操作的私有目录。浏览器保存、shell 重定向和外部解压器不具备 CLI 同样的写入保证。
+
+**资源。** 上限按归档、解压内容、清单和文件数计算，见[格式](FORMAT.md)。内存还有索引、字符串和临时副本开销。网页处理大文件可能占用多个归档大小的内存，手机更容易被系统终止。Git 每个读取子进程有 45 秒看门狗。限制不能完全消除资源耗尽风险。Python 的 `drill` 需要临时空间存放救生包和普通 ZIP。
+
+**执行。** 网页、Git 审计、演练、重放和 [MCP](MCP.md) 都不会运行项目。只有另行明确授权的 `execute` 或兼容执行入口会在 Docker 中运行指定操作。使用无凭据、可丢弃的独立 Linux 主机与预载且审核过的镜像摘要。禁止拉取，断开容器网络，只读根文件系统与输入，限制进程、CPU、内存和临时盘。Docker 共享内核，宿主 Docker 配置和守护进程必须可信。超时或主机崩溃后核查容器是否已退出。测试、安装和构建脚本属于开发工具，会执行受信任的 Lifeboat 代码和指定合成样本。请勿对任意仓库调用这些脚本。
+
+## Reporting a security issue
+
+Use GitHub private vulnerability reporting if enabled. Otherwise open an issue with only the broad problem category and ask for a private contact. Do not publish private source, tokens, sensitive filenames, data samples or working exploits. Include the version, platform and smallest synthetic reproduction through the private channel. The project has no guaranteed response time or independent certification.

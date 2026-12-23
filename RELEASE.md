@@ -1,54 +1,42 @@
-# Release acceptance
+# 发布验收
 
-## v1.0.0 verification scope
+**1.1.0.dev0 是开发版。** 这轮改动没有发布新正式版、写入公共包注册表或变更现有站点。下一正式版还没有确定发布日期。构建成功、分支可用、合并、标签、GitHub Release、PyPI 与网站上线需要分别确认。
 
-This GitHub release proceeds with open acceptance items. An iPhone user tested the built-in sample in Edge and successfully compared the same four-file bundle in a preview with the updated file picker. That comparison does not cover real iPhone Safari, every iOS browser or large projects.
+[已发布的 v1.0.0](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0) 有独立的验收记录。旧版曾在 iPhone Edge 上试过内置样本，预览中的选择器可以选同一份四文件救生包进行对比。这个反馈不覆盖开发版、多包故障、Safari 真机或大文件。
 
-Real-device Safari testing, external user acceptance and independent security review remain outstanding. GitHub Pages is not configured for this repository. Keep originals and validate restored copies before relying on them.
+## 当前证据
 
-## Acceptance checklist
+- [x] Python 3.10 和 3.14 的 Linux 作业、Python 3.12 的 Windows 和 Intel macOS 作业，使用安装后的命令和示例。
+- [x] 质量作业执行静态类型、格式、分支覆盖、JSON Schema、Node 跨端兼容、真实 MCP stdio 会话和双构建 wheel 内容比对。
+- [x] 真实 Docker 合成 Python 编译正负测试。仅覆盖该配置，未认证任意项目或其他配置。
+- [x] Chromium 和 WebKit 独立 HTML、回环服务、实际文件选择、下载、二次导入、反例和重放。没有在网页中加入远程分析。
+- [x] 仓库自身的审计和严格演练，补充性地从两份不完整 ZIP 恢复工具自身、重建网页和安装包。
+- [x] 公共项目两份提交的文件对照、损坏场景及 Vite 真实构建产物的交互正反例。
+- [x] [五个项目的存储对照](docs/STORAGE.md)，检查压缩副本、原始交接绑定和跨端读写。模拟单份逻辑来源丢失，未验证真实设备的独立性。
 
-Retain the following checks for release reviews, including follow-up on the open items above:
+具体提交、报告、覆盖范围和未达标样本见[工程评测](docs/EVALUATION.md)。每个正式候选都需要重跑。已经通过的开发提交不会自动批准另一份候选。
 
-- Confirm core CI (Node archive/recovery/comparison/compatibility, Python
-  regression suite, installed CLI, real MCP session, Docker synthetic smoke).
-- Confirm the committed Git recovery audit workflow and report artifact.
-- Confirm the new Chromium and WebKit browser end-to-end workflows, which
-  test real file import and downloads with synthetic source files.
-- Test a real iPhone Safari device: ZIP selection, demo, export to Files,
-  reimport, transfer download and comparison. A mobile WebKit viewport is
-  not an iPhone or proof of iOS download compatibility.
-- Test with a real project and an external user; note omissions and limits.
-- Obtain an independent security review before calling the tool stable.
-- Verify the hosted GitHub Pages URL rather than assuming it is deployed.
-- Review the exact commit, package metadata, license and version. Publish
-  a GitHub prerelease only after the candidate tests pass. Publish to PyPI
-  only under an authorized account after checking package-name availability.
+## 开放验收
 
-## Release artifacts
+以下人数和阈值是本轮提出的候选目标，供维护者评审。
 
-The tagged source and offline package are available from [GitHub Releases](https://github.com/yind473-wq/Lifeboat/releases/tag/v1.0.0).
-For a Python wheel, use a trusted checkout and virtual environment:
+| 未完成事项 | 候选放行条件 | 需要保留的记录 |
+| --- | --- | --- |
+| iPhone Safari 真机 | 在当前及前一代受支持的 iOS 上逐项完成下面的操作。记录系统回收、锁屏与下载失败，保留可复现的设备范围 | 机型、系统、浏览器、包大小、操作结果、重新导入后的编号。不上传个人项目 |
+| 外部首次使用 | 邀请至少 20 位未使用过工具的开发者独立操作，至少 18 位在 5 分钟内完成并说清检查范围。失败、超时和放弃都计入分母 | 按设备统计实际人数、耗时中位数与失败步骤。当前无独立受试样本 |
+| 真实恢复需求 | 至少 3 个自愿参与的外部项目在干净设备恢复，并由各自维护者执行约定的功能检查 | 记录排除项、依赖、实际功能结果、与现有流程相比发现的额外缺口。未测项单列 |
+| 独立安全审查 | 审查归档解析、跨平台路径、MCP、Git 信任边界、机密处理、临时文件和可选执行。修复并复验高风险发现 | 保留审查范围、环境和复验摘要。内部测试不能替代外部结论 |
+| 跨平台和可访问性 | 实测 VoiceOver、键盘、缩放、无法创建硬链接的介质、ARM 设备及大文件内存边界 | 明确支持范围、失败提示和回退办法。不能把自动规则检查称为完整无障碍达标 |
+| 发布工程 | 固定候选提交和版本，复核依赖、许可证、迁移说明、校验值、候选产物及安装与回退，获得维护者发布授权 | 构建环境、完整摘要、受保护的发布流程与升级前备份。若要提供站点，另验 HTTPS、缓存、路由和离线下载 |
 
-    python -m pip wheel --no-deps . -w dist
+## 真机和新人测试脚本
 
-Installing the package does not install MCP by default. A release tag,
-registry publication and Pages deployment are separate operations; a commit
-to main alone does not establish any of them.
+1. 从可信 HTTPS 页面开始。第一次打开不提供口头提示。记录用户找到「多包恢复」的时间。
+2. 先用测试资料。选清单和第一份备份，确认缺口和下载限制。补第二份，核对另存的编号。下载、在「文件」中定位、重新导入、原样恢复并核对文件。首次闭环计时在此结束。
+3. 进一步测试同包对比、不同版本、普通 ZIP 误选、迁移 ZIP、抢救模式、错误编号、跨页精简分享。切换应用、屏幕锁定、浏览器后台回收和网络中断后核查是否误报成功。
+4. 用可丢弃的合成资料逐步增加体积。浏览器或系统终止时保留原件并记录上限，不把手机强行运行到系统崩溃作为验收要求。
+5. 请用户解释「文件一致」「来源可信」「应用可用」的差异，记录误解。请勿向测试者索取私有源码、密钥、个人文件路径或账户登录。
 
-## Browser tests
+## 回退
 
-Install Playwright in a development virtual environment, then install the
-Chromium and WebKit browser binaries and OS dependencies:
-
-    python -m pip install 'playwright>=1.51,<2'
-    python -m playwright install --with-deps chromium webkit
-    python tests/browser_e2e.py --engine chromium
-    python tests/browser_e2e.py --engine webkit
-
-The test serves only the Lifeboat HTML on a temporary loopback HTTP server.
-It imports synthetic ZIPs, independently verifies actual downloads using the
-Python tools, checks default secret exclusion, compares versions and rejects
-tampered files. External page requests are blocked and counted. The browser
-test dependency is separate from runtime dependencies; browser versions are
-not pinned yet. This is not a complete security or cross-platform test.
+保留原始项目、此前的工具副本、清单和可信编号。切换工具版本时使用独立目录和新虚拟环境。新版本出现问题可以停用新流程，用上一份经过验证的原件继续工作。旧工具无法理解的新协议和子范围需保留对应版本进行复核。任何正式发布、外部数据收集和生产部署另行决定。

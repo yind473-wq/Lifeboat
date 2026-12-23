@@ -1,0 +1,46 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"urn:lifeboat:compact:v1",
+  "title":"Measured lossless repacking of one pinned Lifeboat archive",
+  "type":"object","additionalProperties":false,
+  "required":["schema","status","execution","authenticity","handoff"],
+  "properties":{
+    "schema":{"const":"lifeboat.compact.v1"},
+    "status":{"enum":["ready","saved","unchanged","blocked"]},
+    "execution":{"const":"not-run"},
+    "authenticity":{"const":"not-established"},
+    "handoff":{"const":"keep-original-archive"},
+    "inventory_id":{"type":"string","pattern":"^[a-f0-9]{64}$","maxLength":64},
+    "input_bytes":{"type":"integer","minimum":1,"maximum":167772160},
+    "candidate_bytes":{"type":"integer","minimum":1},
+    "savings_bytes":{"type":"integer","minimum":0},
+    "deflated_entries":{"type":"integer","minimum":0,"maximum":5001},
+    "stored_entries":{"type":"integer","minimum":0,"maximum":5001},
+    "readback":{"const":"passed"},
+    "stage":{"type":"string"},
+    "code":{"type":"string"}
+  },
+  "allOf":[
+    {
+      "if":{"properties":{"status":{"const":"blocked"}}},
+      "then":{"required":["stage","code"]},
+      "else":{
+        "required":["inventory_id","input_bytes","candidate_bytes","savings_bytes","deflated_entries","stored_entries"],
+        "not":{"anyOf":[{"required":["stage"]},{"required":["code"]}]}
+      }
+    },
+    {
+      "if":{"properties":{"status":{"const":"saved"}}},
+      "then":{"required":["readback"]},
+      "else":{"not":{"required":["readback"]}}
+    },
+    {
+      "if":{"properties":{"status":{"enum":["ready","saved"]}}},
+      "then":{"properties":{"savings_bytes":{"minimum":1}}}
+    },
+    {
+      "if":{"properties":{"status":{"const":"unchanged"}}},
+      "then":{"properties":{"savings_bytes":{"const":0}}}
+    }
+  ]
+}
