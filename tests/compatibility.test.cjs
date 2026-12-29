@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const script=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8').split('<script>')[1].split('</script>')[0];
 const ctx={TextEncoder,TextDecoder,Uint8Array,Uint32Array,DataView,Blob,File,DecompressionStream,crypto:crypto.webcrypto,URL,console};
-vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('for(let id of')),ctx);
+vm.createContext(ctx);vm.runInContext(script.slice(0,script.indexOf('// Bind browser controls')),ctx);
 const run=s=>vm.runInContext(s,ctx);
 (async()=>{
 for(const p of ['a/../b','/a','a//b','a/./b','a:b','a\\b','a'.repeat(4097)]){

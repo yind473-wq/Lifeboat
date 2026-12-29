@@ -1,0 +1,25 @@
+{
+  "schema": "lifeboat.contract.v1",
+  "entrypoints": ["project.yml", "android/app/build.gradle", "Package.swift"],
+  "edges": [
+    ["project.yml", "LICENSE"],
+    ["project.yml", "iOS/QCILensApp.swift"],
+    ["project.yml", "iOS/Bridging-Header.h"],
+    ["iOS/Bridging-Header.h", "iOS/TelephonyReader.h"],
+    ["iOS/QCILensApp.swift", "iOS/TelephonyReader.m"],
+    ["iOS/TelephonyReader.m", "iOS/TelephonyReader.h"],
+    ["iOS/QCILensApp.swift", "Sources/QCICore/QoSParser.swift"],
+    ["android/app/build.gradle", "LICENSE"],
+    ["android/app/build.gradle", "android/build.gradle"],
+    ["android/app/build.gradle", "android/app/src/main/AndroidManifest.xml"],
+    ["android/app/build.gradle", "android/README.md"],
+    ["android/app/build.gradle", "android/tests/ParserCheck.java"],
+    ["android/build.gradle", "android/settings.gradle"],
+    ["android/app/src/main/AndroidManifest.xml", "android/app/src/main/java/org/qcilens/android/MainActivity.java"],
+    ["android/app/src/main/java/org/qcilens/android/MainActivity.java", "android/app/src/main/java/org/qcilens/android/QosParser.java"],
+    ["android/tests/ParserCheck.java", "android/app/src/main/java/org/qcilens/android/QosParser.java"],
+    ["Package.swift", "LICENSE"],
+    ["Package.swift", "Sources/QCICore/QoSParser.swift"],
+    ["Package.swift", "Tests/QCICoreTests/QoSParserTests.swift"]
+  ]
+}

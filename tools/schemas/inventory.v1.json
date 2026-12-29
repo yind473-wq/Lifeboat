@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lifeboat:inventory:v1",
+  "title": "Lifeboat recovery inventory",
+  "description": "Structural validation only. Readers must also enforce UTF-8 byte, path, collision, aggregate size and pin rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "sensitiveFilesIncluded", "files", "omitted"],
+  "properties": {
+    "schema": {"const": "lifeboat.inventory.v1"},
+    "sensitiveFilesIncluded": {"type": "boolean"},
+    "files": {
+      "type": "array", "minItems": 1, "maxItems": 5000,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "bytes", "sha256"],
+        "properties": {
+          "path": {"$ref": "#/$defs/path"},
+          "bytes": {"type": "integer", "minimum": 0, "maximum": 157286400},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64}
+        }
+      }
+    },
+    "omitted": {
+      "type": "array", "maxItems": 5000,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "bytes", "reason"],
+        "properties": {
+          "path": {"$ref": "#/$defs/path"},
+          "bytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+          "reason": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string", "minLength": 1, "maxLength": 4096,
+      "pattern": "^(?!\\ufeff)(?!.*(?:^|/)\\.{1,2}(?:/|$))[^/:\\\\\\x00-\\x1f]+(?:/[^/:\\\\\\x00-\\x1f]+)*$"
+    }
+  }
+}

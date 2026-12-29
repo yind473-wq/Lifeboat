@@ -1,0 +1,40 @@
+{
+  "version": "1.1.0.dev0",
+  "system": "Linux",
+  "python": "3.12.14",
+  "payload": {
+    "expanded_bytes": 157286400,
+    "archive_bytes": 610863,
+    "inventory_ms": 275.665,
+    "combined_source_bytes": 314572800,
+    "rebuild_ms": 1371.851,
+    "peak_process_kib": 22272,
+    "byte_digest_equal": true,
+    "combined_one_over": "blocked",
+    "member_one_over": "failed"
+  },
+  "many": {
+    "files_per_bundle": 5000,
+    "bundles": 8,
+    "rebuild_ms": 1741.446,
+    "peak_process_kib": 65184,
+    "minimum_sources": 8,
+    "all_bytes_equal": true,
+    "one_extra_entry": "failed"
+  },
+  "interruptions": {
+    "before_link": {
+      "final": "absent",
+      "private_temporary_names": 1,
+      "mode": "0o600"
+    },
+    "after_link": {
+      "final": "complete",
+      "private_temporary_names": 1,
+      "mode": "0o600"
+    },
+    "read_only_directory": "permission-denied",
+    "file_size_limit_1024": "io-error",
+    "retry_bytes_equal": true
+  }
+}

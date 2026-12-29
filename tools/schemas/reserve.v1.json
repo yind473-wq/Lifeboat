@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lifeboat:reserve:v1",
+  "title": "Lifeboat reserve planning and verification",
+  "type":"object", "additionalProperties":false,
+  "required":["schema","status","model","storage_independence","authenticity","execution"],
+  "properties":{
+    "schema":{"const":"lifeboat.reserve.v1"},
+    "status":{"enum":["ready","saved","already-covered","incomplete","blocked"]},
+    "model":{"const":"loss-of-one-distinct-file-set"},
+    "storage_independence":{"const":"not-established"},
+    "execution":{"const":"not-run"},
+    "authenticity":{"const":"not-established"},
+    "inventory_id":{"$ref":"#/$defs/id"},
+    "reserve_inventory_id":{"$ref":"#/$defs/id"},
+    "plan_id":{"$ref":"#/$defs/id"},
+    "target_bytes":{"$ref":"#/$defs/count"},
+    "distinct_sources":{"type":"integer","minimum":1,"maximum":7},
+    "unavailable_files":{"$ref":"#/$defs/count"},
+    "exposed_files":{"$ref":"#/$defs/count"},
+    "reserve_objects":{"type":"integer","minimum":1,"maximum":5000},
+    "reserve_bytes":{"$ref":"#/$defs/count"},
+    "archive_bytes":{"type":"integer","minimum":1},
+    "exposed_paths":{"type":"array","items":{"type":"string"},"maxItems":5000},
+    "readback":{"const":"passed"},
+    "loss_plans_verified":{"type":"integer","minimum":2,"maximum":8},
+    "stage":{"type":"string"},
+    "code":{"type":"string"}
+  },
+  "allOf":[
+    {
+      "if":{"properties":{"status":{"const":"blocked"}}},
+      "then":{"required":["stage","code"]},
+      "else":{
+        "required":["inventory_id","plan_id","target_bytes","distinct_sources","unavailable_files"],
+        "not":{"anyOf":[{"required":["stage"]},{"required":["code"]}]}
+      }
+    },
+    {
+      "if":{"properties":{"status":{"enum":["ready","saved"]}}},
+      "then":{
+        "required":["reserve_inventory_id","exposed_files","reserve_objects","reserve_bytes","archive_bytes"],
+        "properties":{"unavailable_files":{"const":0},"exposed_files":{"minimum":1}}
+      }
+    },
+    {
+      "if":{"properties":{"status":{"const":"saved"}}},
+      "then":{"required":["loss_plans_verified","readback"]},
+      "else":{"not":{"anyOf":[{"required":["loss_plans_verified"]},{"required":["readback"]}]}}
+    },
+    {
+      "if":{"properties":{"status":{"const":"already-covered"}}},
+      "then":{"required":["exposed_files"],"properties":{"exposed_files":{"const":0},"unavailable_files":{"const":0}}}
+    },
+    {
+      "if":{"properties":{"status":{"const":"incomplete"}}},
+      "then":{"properties":{"unavailable_files":{"minimum":1}}}
+    }
+  ],
+  "$defs":{
+    "count":{"type":"integer","minimum":0},
+    "id":{"type":"string","pattern":"^[a-f0-9]{64}$","maxLength":64}
+  }
+}

@@ -1,3 +1,22 @@
+# 1.1.0.dev0 · Unreleased
+
+- Record deterministic inventories from verified bundles or committed Git blobs. Rehearse a restore to a plain ZIP and compare it independently with Git.
+- Plan and reconstruct a complete reference across up to eight backups. Explicit salvage supports intact members from ordinary or damaged ZIPs. Replay completed receipts against the inputs and output.
+- Identify content exposed to a single logical source loss and build a private whole-file reserve. Check each possible single loss again after writing it.
+- Declare entrypoint dependencies, import Vite build manifests and trace missing files through dependency chains. Evaluate a component without changing whole-project status.
+- Ship a typed Python SDK, seven JSON Schemas, a pinned-contract GitHub Action and two additional read-only MCP tools.
+- Measure storage for [15 public revisions](docs/STORAGE.md). Optionally compact one full or reserve archive in the browser or CLI. Verify every original member and keep the input untouched for exact-byte handoffs.
+- Reorganize the offline mobile UI around backup, recovery and comparison. Verify transfer ZIPs directly, restore retained contents exactly and offer an empty-by-default file selection for limited sharing.
+- Bound and stream archive checks, reduce Git process creation, refuse to replace existing CLI outputs and test interruption on isolated fixtures.
+- Exercise real local HTTP interactions and rebuild the tool from two incomplete source archives. Publish methodology and raw [evaluation data](docs/EVALUATION.md).
+
+## Migration notes
+
+- Well-formed v1 archives remain supported. Ambiguous paths, inconsistent ZIP records and unsupported extensions may be rejected. Inventory and recovery require a nonempty file set and well-formed omission records.
+- The Git retention policy and browser exclusions have evolved. Keep the original backup and its reference. Check excluded files before repacking.
+- Use repository roots for Git operations and new paths on hard-link-capable filesystems for CLI output. The standalone audit script also refuses to overwrite existing files.
+- Review the [security model](SECURITY.md) and [open acceptance items](RELEASE.md). This development snapshot has no production release tag.
+
 # v1.0.0
 
 - Allow iPhone file pickers to select .lifeboat bundles for both sides of Time Machine. Keep manifest and SHA-256 verification on both inputs.

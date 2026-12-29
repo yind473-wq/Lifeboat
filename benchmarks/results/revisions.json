@@ -1,0 +1,763 @@
+{
+  "lifeboat": "1.1.0.dev0",
+  "imports": "Git blob bytes only",
+  "compression_control": {
+    "algorithm": "per-member STORE or DEFLATE",
+    "level": "default",
+    "zlib": "1.3.2"
+  },
+  "execution": "not-run",
+  "scope": "retained-files-only",
+  "projects": {
+    "pallets/flask": {
+      "language": "Python",
+      "revisions": {
+        "target": {
+          "tag": "3.1.2",
+          "commit": "2c1b30d0503cfb064f1cb252e6614a06915a362a",
+          "inventory_id": "d9816924e2833ae3bb77838b774ec2227044b972d2f556d049a51e5d8a04c3f3",
+          "tracked": 234,
+          "retained": 231,
+          "bytes": 1742331,
+          "omitted": 3,
+          "reasons": {
+            "sensitive-content": 2,
+            "sensitive-name": 1
+          },
+          "executable_bits_not_preserved": 1,
+          "inventory_bytes": 30108,
+          "full_stored_bytes": 1806936,
+          "full_compact_bytes": 810708,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        },
+        "near": {
+          "tag": "3.1.1",
+          "commit": "7fff56f5172c48b6f3aedf17ee14ef5c2533dfd1",
+          "inventory_id": "e6bb507ab4ed181e9cf1564415f4cbd2be9b5d9649a3e8c86395a37e9a9afa2a",
+          "tracked": 234,
+          "retained": 231,
+          "bytes": 1759902,
+          "omitted": 3,
+          "reasons": {
+            "sensitive-content": 2,
+            "sensitive-name": 1
+          },
+          "executable_bits_not_preserved": 1,
+          "inventory_bytes": 30123,
+          "full_stored_bytes": 1824548,
+          "full_compact_bytes": 845126,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        },
+        "far": {
+          "tag": "1.0",
+          "commit": "291f3c338c4d302dbde01ab9153a7817e5a780f5",
+          "inventory_id": "44444ec25d11fc4f2cc8e47edfef2e6630edaf892601dda53c0a70760c60b092",
+          "tracked": 224,
+          "retained": 221,
+          "bytes": 1459523,
+          "omitted": 3,
+          "reasons": {
+            "sensitive-content": 2,
+            "sensitive-name": 1
+          },
+          "executable_bits_not_preserved": 2,
+          "inventory_bytes": 28407,
+          "full_stored_bytes": 1520095,
+          "full_compact_bytes": 722248,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        }
+      },
+      "measures": {
+        "near": {
+          "reused_paths": 201,
+          "reused_bytes": 1140010,
+          "remapped_from_previous": 0,
+          "unavailable_paths": 30,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 195018,
+          "compact_fraction_pct": 24.055,
+          "reserve_objects": 30,
+          "reserve_payload_bytes": 602321,
+          "reserve_stored_bytes": 610829,
+          "fraction_of_full_pct": 33.805,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 231,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 30,
+              "plan_id": "4334cde086548667e3bfb4fad57cd93b6fcfd649e8bb84269246e89dee1d29ae"
+            },
+            {
+              "lost": "old",
+              "files": 231,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "fbc80701cec6db3657dc26630ee2662faeb5e673f57b20543497d13422dcaebb"
+            },
+            {
+              "lost": "reserve",
+              "files": 231,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "6d4c57b1e5b7e5dace49b199acac705be92bfda7a5e5f0f7b0119d36dcd12f84"
+            }
+          ]
+        },
+        "far": {
+          "reused_paths": 38,
+          "reused_bytes": 248579,
+          "remapped_from_previous": 1,
+          "unavailable_paths": 193,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 561057,
+          "compact_fraction_pct": 69.206,
+          "reserve_objects": 190,
+          "reserve_payload_bytes": 1490683,
+          "reserve_stored_bytes": 1542982,
+          "fraction_of_full_pct": 85.392,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 231,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 194,
+              "plan_id": "bf288aff2c1d0eb3c2782a62f846d151a971c4b72e66c499e6f33c79063bc792"
+            },
+            {
+              "lost": "old",
+              "files": 231,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "cc21f254cb519361e2d02d0dfbad9ff70cfa3854d865f9f7d75b9aefb3090148"
+            },
+            {
+              "lost": "reserve",
+              "files": 231,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "f609a39210d08e18cd6eef8a653a5b576d4a5fb8c88fa1d4d491b7ef5c9c83c7"
+            }
+          ]
+        }
+      }
+    },
+    "expressjs/express": {
+      "language": "JavaScript",
+      "revisions": {
+        "target": {
+          "tag": "v5.2.1",
+          "commit": "dbac741a49a5a64336b70c06e85c2e2706e36336",
+          "inventory_id": "b29193feb8f8501acb44defea3bb22adaebfe63eda6a84ed65b9b6273118551c",
+          "tracked": 218,
+          "retained": 216,
+          "bytes": 679764,
+          "omitted": 2,
+          "reasons": {
+            "sensitive-content": 1,
+            "sensitive-name": 1
+          },
+          "executable_bits_not_preserved": 1,
+          "inventory_bytes": 27377,
+          "full_stored_bytes": 738126,
+          "full_compact_bytes": 198843,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        },
+        "near": {
+          "tag": "v5.2.0",
+          "commit": "4007ad103ba29f6426b2ec9eccfb1ceb792682a8",
+          "inventory_id": "81105cb87aa42e09c66593959af5d084b819270bb969170a8587042dfd02c410",
+          "tracked": 218,
+          "retained": 216,
+          "bytes": 682820,
+          "omitted": 2,
+          "reasons": {
+            "sensitive-content": 1,
+            "sensitive-name": 1
+          },
+          "executable_bits_not_preserved": 1,
+          "inventory_bytes": 27377,
+          "full_stored_bytes": 741182,
+          "full_compact_bytes": 199206,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        },
+        "far": {
+          "tag": "4.18.2",
+          "commit": "8368dc178af16b91b576c4c1d135f701a0007e5d",
+          "inventory_id": "4a1c60417e46fed46128590611edc011ef4bebe5d73025e9ca6e9357940d3074",
+          "tracked": 231,
+          "retained": 230,
+          "bytes": 726433,
+          "omitted": 1,
+          "reasons": {
+            "sensitive-content": 1
+          },
+          "executable_bits_not_preserved": 1,
+          "inventory_bytes": 28970,
+          "full_stored_bytes": 788150,
+          "full_compact_bytes": 217615,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        }
+      },
+      "measures": {
+        "near": {
+          "reused_paths": 212,
+          "reused_bytes": 545791,
+          "remapped_from_previous": 0,
+          "unavailable_paths": 4,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 35305,
+          "compact_fraction_pct": 17.755,
+          "reserve_objects": 4,
+          "reserve_payload_bytes": 133973,
+          "reserve_stored_bytes": 135348,
+          "fraction_of_full_pct": 18.337,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 216,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 4,
+              "plan_id": "c417052db1421b9b8602aef00539328652bf3bb420a01d5b97d8a490b4cde97f"
+            },
+            {
+              "lost": "old",
+              "files": 216,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "25bad899b9aeaba0be7db0f3ea23bdcbb124fa7ac98a4bf1e7269d35054bef1d"
+            },
+            {
+              "lost": "reserve",
+              "files": 216,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "966e8234d1add45da4bdc4a5e0b5645856e583c9c3d6ce47a44d757246cf8c50"
+            }
+          ]
+        },
+        "far": {
+          "reused_paths": 126,
+          "reused_bytes": 96256,
+          "remapped_from_previous": 0,
+          "unavailable_paths": 90,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 144498,
+          "compact_fraction_pct": 72.669,
+          "reserve_objects": 90,
+          "reserve_payload_bytes": 583508,
+          "reserve_stored_bytes": 608449,
+          "fraction_of_full_pct": 82.432,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 216,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 90,
+              "plan_id": "7bf6a024c5378f3274b51ecc686a091a1c221031c8d38a2513e8b37b48e88d87"
+            },
+            {
+              "lost": "old",
+              "files": 216,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "27c5921b14c92309c0a2ad32bbf68946607b5d6c963c2d61f45ad4824d4be3e3"
+            },
+            {
+              "lost": "reserve",
+              "files": 216,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "529ba17339bf7a3a25596693fd50d4f832b19fd9614b194d43faefbe14a29fda"
+            }
+          ]
+        }
+      }
+    },
+    "BurntSushi/ripgrep": {
+      "language": "Rust",
+      "revisions": {
+        "target": {
+          "tag": "14.1.1",
+          "commit": "4649aa9700619f94cf9c66876e9549d83420e16c",
+          "inventory_id": "eee5b0ba0a778255c05ada591b743eec7727588d79c0cf440ed87d962ea4fb5c",
+          "tracked": 213,
+          "retained": 212,
+          "bytes": 3025946,
+          "omitted": 1,
+          "reasons": {
+            "symlink": 1
+          },
+          "executable_bits_not_preserved": 6,
+          "inventory_bytes": 27739,
+          "full_stored_bytes": 3085660,
+          "full_compact_bytes": 670868,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        },
+        "near": {
+          "tag": "14.1.0",
+          "commit": "e50df40a1967708b9781486b1c017e48040bceb0",
+          "inventory_id": "bf2753c7286d974d331792da60743cac218a9bbe9a8a2c053b94e16be4c684ca",
+          "tracked": 213,
+          "retained": 212,
+          "bytes": 3032168,
+          "omitted": 1,
+          "reasons": {
+            "symlink": 1
+          },
+          "executable_bits_not_preserved": 6,
+          "inventory_bytes": 27738,
+          "full_stored_bytes": 3091875,
+          "full_compact_bytes": 673997,
+          "strict_gate": "incomplete",
+          "retained_equal_to_git": true
+        },
+        "far": {
+          "tag": "0.1.0",
+          "commit": "7cd02e9b7e161fb6a85c7391650d5db1f3890aa0",
+          "inventory_id": "b90e20b11a13eeaebdc7ddc70d6864ef55ffb9da59ca5ad4c08392ebac5b6c9f",
+          "tracked": 45,
+          "retained": 45,
+          "bytes": 940237,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 2,
+          "inventory_bytes": 5230,
+          "full_stored_bytes": 950958,
+          "full_compact_bytes": 318561,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        }
+      },
+      "measures": {
+        "near": {
+          "reused_paths": 172,
+          "reused_bytes": 2090233,
+          "remapped_from_previous": 0,
+          "unavailable_paths": 40,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 234852,
+          "compact_fraction_pct": 35.007,
+          "reserve_objects": 40,
+          "reserve_payload_bytes": 935713,
+          "reserve_stored_bytes": 946967,
+          "fraction_of_full_pct": 30.689,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 212,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 40,
+              "plan_id": "16e494362a8a0ab153e4aa5cff82ec2e256026230352b000a829b04e0aa335de"
+            },
+            {
+              "lost": "old",
+              "files": 212,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "33d13b83819594a0abb9e7d0fdb0eae9a0d56d2b2e719d03e9812f1ba80b7612"
+            },
+            {
+              "lost": "reserve",
+              "files": 212,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "4d08f97fbac6a7b85b8a7e5adc54e87f5399f0393a06e4c146b81a9392e31aa6"
+            }
+          ]
+        },
+        "far": {
+          "reused_paths": 24,
+          "reused_bytes": 23424,
+          "remapped_from_previous": 21,
+          "unavailable_paths": 188,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 651543,
+          "compact_fraction_pct": 97.119,
+          "reserve_objects": 188,
+          "reserve_payload_bytes": 3002522,
+          "reserve_stored_bytes": 3054336,
+          "fraction_of_full_pct": 98.985,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 212,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 209,
+              "plan_id": "f1fb735104778c202d167218a1f4ffa40506697726f857e87b4954725a1682cb"
+            },
+            {
+              "lost": "old",
+              "files": 212,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "a866496f3dcb9c751a0648b4ca6913131aa08930e2e945c488088c6b392accd9"
+            },
+            {
+              "lost": "reserve",
+              "files": 212,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "eeae1d0bd5325bd78bec0b123b3704a11da3ac24d5a0845d73e4d763b8714f6a"
+            }
+          ]
+        }
+      }
+    },
+    "spf13/cobra": {
+      "language": "Go",
+      "revisions": {
+        "target": {
+          "tag": "v1.9.1",
+          "commit": "40b5bc1437a564fc795d388b23835e84f54cd1d1",
+          "inventory_id": "6890b63c88b2e016c545ea586e8b62adaf7a7552f60d7d08c24bdf4a0a27638c",
+          "tracked": 66,
+          "retained": 66,
+          "bytes": 688603,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 0,
+          "inventory_bytes": 8040,
+          "full_stored_bytes": 705428,
+          "full_compact_bytes": 235403,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        },
+        "near": {
+          "tag": "v1.9.0",
+          "commit": "5f9c40898e795a9fb0fd5ca83b6e05c3720523d1",
+          "inventory_id": "075a72b53788c9611c3bf0aa820e4b18dfb11489bd812d303bca0ea063b25b8a",
+          "tracked": 68,
+          "retained": 68,
+          "bytes": 688186,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 0,
+          "inventory_bytes": 8273,
+          "full_stored_bytes": 705492,
+          "full_compact_bytes": 236674,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        },
+        "far": {
+          "tag": "v0.0.1",
+          "commit": "7b2c5ac9fc04fc5efafb60700713d4fa609b777b",
+          "inventory_id": "549f64972fd5915adc2a6a3166b8d83d6f71166f8984cf18da161adeddaeb22a",
+          "tracked": 56,
+          "retained": 56,
+          "bytes": 393855,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 0,
+          "inventory_bytes": 6818,
+          "full_stored_bytes": 408118,
+          "full_compact_bytes": 139576,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        }
+      },
+      "measures": {
+        "near": {
+          "reused_paths": 62,
+          "reused_bytes": 395194,
+          "remapped_from_previous": 0,
+          "unavailable_paths": 4,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 51636,
+          "compact_fraction_pct": 21.935,
+          "reserve_objects": 4,
+          "reserve_payload_bytes": 293409,
+          "reserve_stored_bytes": 294787,
+          "fraction_of_full_pct": 41.788,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 66,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 4,
+              "plan_id": "aa4f4713dbd0f207c45b761e93f6241a07daa04da2d2c2accd2ac98b59f4e1fb"
+            },
+            {
+              "lost": "old",
+              "files": 66,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "7681aec83a949bf0a718964c0530e8aa2e8674fd466a91eb2c1e83421b19f4f3"
+            },
+            {
+              "lost": "reserve",
+              "files": 66,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "d1d2cf80288b54913fea315e2eaabd59466c3ceb1bd0d52714b2c0b2cefb2fdb"
+            }
+          ]
+        },
+        "far": {
+          "reused_paths": 3,
+          "reused_bytes": 10831,
+          "remapped_from_previous": 1,
+          "unavailable_paths": 63,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 231574,
+          "compact_fraction_pct": 98.373,
+          "reserve_objects": 63,
+          "reserve_payload_bytes": 677772,
+          "reserve_stored_bytes": 695314,
+          "fraction_of_full_pct": 98.566,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 66,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 64,
+              "plan_id": "4a4f9082deab5c180d8618929d8b205baa7589bf1b5151adac7dcc7df9aad93a"
+            },
+            {
+              "lost": "old",
+              "files": 66,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "f668b042b5ea1d7125b690a83104f720583dd2e6fb44a9aec1dadc808805626c"
+            },
+            {
+              "lost": "reserve",
+              "files": 66,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "ba46ac31888471096addafb3731eaa348b55b8566c8781877b787909d7452e4d"
+            }
+          ]
+        }
+      }
+    },
+    "apple/swift-argument-parser": {
+      "language": "Swift",
+      "revisions": {
+        "target": {
+          "tag": "1.5.1",
+          "commit": "011f0c765fb46d9cac61bca19be0527e99c98c8b",
+          "inventory_id": "bc9d83f0fa08761c54f924f01418897191581b32654dbfb403959d54c1c10c83",
+          "tracked": 194,
+          "retained": 194,
+          "bytes": 1555238,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 3,
+          "inventory_bytes": 29819,
+          "full_stored_bytes": 1623350,
+          "full_compact_bytes": 765568,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        },
+        "near": {
+          "tag": "1.5.0",
+          "commit": "41982a3656a71c768319979febd796c6fd111d5c",
+          "inventory_id": "8398d39049aeb4e124814dc7449b02cf4f9557eedf1d4ad04e4b2c2f62f72492",
+          "tracked": 194,
+          "retained": 194,
+          "bytes": 1549662,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 3,
+          "inventory_bytes": 29819,
+          "full_stored_bytes": 1617774,
+          "full_compact_bytes": 764556,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        },
+        "far": {
+          "tag": "0.0.1",
+          "commit": "f6ac7b8118ff5d1bc0faee7f37bf6f8fd8f95602",
+          "inventory_id": "9f23f0b9970b618b2acb04333fbbfb50f2200dc1e7f1bd31cf8f239d9e927290",
+          "tracked": 79,
+          "retained": 79,
+          "bytes": 385014,
+          "omitted": 0,
+          "reasons": {},
+          "executable_bits_not_preserved": 0,
+          "inventory_bytes": 11632,
+          "full_stored_bytes": 411183,
+          "full_compact_bytes": 123204,
+          "strict_gate": "passed",
+          "retained_equal_to_git": true
+        }
+      },
+      "measures": {
+        "near": {
+          "reused_paths": 191,
+          "reused_bytes": 1497252,
+          "remapped_from_previous": 0,
+          "unavailable_paths": 3,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 15829,
+          "compact_fraction_pct": 2.068,
+          "reserve_objects": 3,
+          "reserve_payload_bytes": 57986,
+          "reserve_stored_bytes": 59085,
+          "fraction_of_full_pct": 3.64,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 194,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 3,
+              "plan_id": "2978cb2a79758de845a5c64fe404de39f9ea4ea4a6b0181bc0e32edf2377fa7d"
+            },
+            {
+              "lost": "old",
+              "files": 194,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "1fbf4c90303c72f5014940ba5481e6608fa3c66f2b535e13b0bcdcf9b8a4bd99"
+            },
+            {
+              "lost": "reserve",
+              "files": 194,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "43b6648beba841293726a0efe68f2d8b5e5d81964da7ccead4b91f31bd2f45f2"
+            }
+          ]
+        },
+        "far": {
+          "reused_paths": 7,
+          "reused_bytes": 18545,
+          "remapped_from_previous": 3,
+          "unavailable_paths": 187,
+          "old_only_output_written": false,
+          "survives_one_loss_before": false,
+          "survives_one_loss_after": true,
+          "overwrite_refused": true,
+          "reserve_compact_bytes": 745469,
+          "compact_fraction_pct": 97.375,
+          "reserve_objects": 187,
+          "reserve_payload_bytes": 1536693,
+          "reserve_stored_bytes": 1588199,
+          "fraction_of_full_pct": 97.835,
+          "single_loss_trials": [
+            {
+              "lost": "new",
+              "files": 194,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 190,
+              "plan_id": "160702d9cf24ad9b1c4b8076c618317ee9a5e8eb164923b59c1fe5e90de69510"
+            },
+            {
+              "lost": "old",
+              "files": 194,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "3e6ffe603c4d06a50f92885b2bff2cd564109bcd89882ae0d4e1b2dd539dcc3f"
+            },
+            {
+              "lost": "reserve",
+              "files": 194,
+              "bytes_equal": true,
+              "replay": "passed",
+              "compact_sources_same_output": true,
+              "remapped": 0,
+              "plan_id": "6682c9ae1e85c21c7b4ad461658a01a5fe433f0df206e9e784acf955cb84e319"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "strict_gates": {
+    "incomplete": 8,
+    "passed": 7
+  }
+}

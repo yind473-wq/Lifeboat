@@ -1,0 +1,38 @@
+{
+  "version": "1.1.0.dev0",
+  "python": "3.12.14",
+  "system": "Linux",
+  "whole_files": {
+    "seed": 918241,
+    "rounds": 2100,
+    "target_files": 24,
+    "donors": [
+      2,
+      8
+    ],
+    "missing_payload_detection": {
+      "tp": 1400,
+      "tn": 49000,
+      "fp": 0,
+      "fn": 0
+    },
+    "restores": {
+      "available": 1050,
+      "identical": 1050,
+      "incomplete": 1050,
+      "spurious_outputs": 0
+    },
+    "oracle_cases_for_minimum_and_single_loss": 2100,
+    "median_ms": 3.87,
+    "p95_ms": 9.375
+  },
+  "crc_damage": {
+    "rounds": 1050,
+    "strict_blocked": 1050,
+    "complementary": 525,
+    "identical": 525,
+    "shared_losses": 525,
+    "safely_incomplete": 525,
+    "spurious_outputs": 0
+  }
+}

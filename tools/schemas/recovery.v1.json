@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lifeboat:recovery:v1",
+  "title": "Lifeboat planning and recovery receipts",
+  "description": "A plan ID commits to a mapping of whole files. Use replay to reproduce a completed claim.",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "status", "authenticity", "execution"],
+  "properties": {
+    "schema": {"enum": ["lifeboat.rescue.v1", "lifeboat.salvage.v1"]},
+    "status": {"enum": ["ready", "incomplete", "recovered", "blocked"]},
+    "execution": {"const": "not-run"},
+    "authenticity": {"const": "not-established"},
+    "source_integrity": {"const": "not-established"},
+    "selection": {"const": "pinned-whole-files-only"},
+    "code": {"type": "string"},
+    "stage": {"type": "string"},
+    "readback": {"const": "passed"},
+    "target": {
+      "type": "object", "additionalProperties": false,
+      "required": ["inventory_id", "files_id", "files", "bytes", "omitted", "sensitive_files_included"],
+      "properties": {
+        "inventory_id": {"$ref": "#/$defs/id"},
+        "files_id": {"$ref": "#/$defs/id"},
+        "files": {"type": "integer", "minimum": 1, "maximum": 5000},
+        "bytes": {"$ref": "#/$defs/count"},
+        "omitted": {"$ref": "#/$defs/count"},
+        "sensitive_files_included": {"type": "boolean"}
+      }
+    },
+    "pin_checked": {"type": "boolean"},
+    "plan_id": {"$ref": "#/$defs/id"},
+    "inputs": {"type": "integer", "minimum": 1, "maximum": 8},
+    "minimum_sources_for_available": {"type": "integer", "minimum": 0, "maximum": 8},
+    "survives_any_one_source_loss": {"type": "boolean"},
+    "available_files": {"$ref": "#/$defs/count"},
+    "available_bytes": {"$ref": "#/$defs/count"},
+    "counts": {
+      "type": "object", "minProperties": 4, "maxProperties": 4,
+      "required": ["same_path", "remapped", "different", "missing"],
+      "additionalProperties": {"$ref": "#/$defs/count"}
+    },
+    "entries": {
+      "type": "object", "minProperties": 4, "maxProperties": 4,
+      "required": ["matched", "unreadable", "wrong_content", "skipped_length"],
+      "additionalProperties": {"$ref": "#/$defs/count"}
+    },
+    "sources": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["files_id", "files", "bytes", "selected", "exclusive", "matches_inventory_files"],
+        "properties": {
+          "files_id": {"$ref": "#/$defs/id"},
+          "files": {"$ref": "#/$defs/count"},
+          "bytes": {"$ref": "#/$defs/count"},
+          "exclusive": {"$ref": "#/$defs/count"},
+          "selected": {"type": "boolean"},
+          "matches_inventory_files": {"type": "boolean"}
+        }
+      }
+    },
+    "mapping": {
+      "type": "array", "minItems": 1, "maxItems": 5000,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["target","source","path","state"],
+        "properties": {
+          "target": {"type": "string"},
+          "source": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+          "path": {"type": ["string", "null"]},
+          "state": {"enum": ["same_path", "remapped", "different", "missing"]}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "blocked"}}},
+      "then": {"required": ["stage", "code"]},
+      "else": {
+        "required": ["target", "plan_id", "pin_checked", "inputs", "sources", "counts",
+                     "available_files", "available_bytes", "minimum_sources_for_available",
+                     "survives_any_one_source_loss"],
+        "not": {"anyOf": [{"required": ["stage"]}, {"required": ["code"]}]}
+      }
+    },
+    {
+      "if": {"properties": {"status": {"const": "recovered"}}},
+      "then": {"required": ["readback"], "properties": {"pin_checked": {"const": true}}},
+      "else": {"not": {"required": ["readback"]}}
+    },
+    {
+      "if": {"properties": {"schema": {"const": "lifeboat.salvage.v1"}}},
+      "then": {
+        "required": ["source_integrity", "selection"],
+        "properties": {"pin_checked": {"const": true}},
+        "if": {"properties": {"status": {"enum": ["ready", "recovered", "incomplete"]}}},
+        "then": {"required": ["entries"]}
+      },
+      "else": {"not": {"anyOf": [{"required": ["entries"]}, {"required": ["source_integrity"]}, {"required": ["selection"]}]}}
+    }
+  ],
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "id": {"type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64}
+  }
+}

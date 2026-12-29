@@ -1,14 +1,45 @@
 """Lifeboat recovery SDK: reports are versioned JSON-compatible dictionaries."""
-from pathlib import Path
+
 import subprocess
+from pathlib import Path
 
-from .verify import verify as _verify, PROFILES
-from .handoff import check as _check
 from .audit import audit as _audit
+from .capture import inventory_repository, snapshot_repository
+from .components import triage
+from .drill import drill_repository
+from .handoff import check as _check
+from .output import restore_bundle
+from .protection import reserve
+from .protocol import protocol_schema
+from .recovery import inventory_bundle, rescue
+from .repack import compact_bundle
+from .replay import replay_recovery
+from .salvage_zip import salvage
+from .verify import PROFILES
+from .verify import verify as _verify
+from .vite import vite_contract
 
-__version__ = "1.0.0"
-__all__ = ["verify_bundle", "verify_handoff", "audit_repository",
-           "execute_bundle", "__version__"]
+__version__ = "1.1.0.dev0"
+__all__ = [
+    "compact_bundle",
+    "snapshot_repository",
+    "triage",
+    "drill_repository",
+    "vite_contract",
+    "inventory_repository",
+    "restore_bundle",
+    "protocol_schema",
+    "inventory_bundle",
+    "rescue",
+    "reserve",
+    "salvage",
+    "replay_recovery",
+    "verify_bundle",
+    "verify_handoff",
+    "audit_repository",
+    "execute_bundle",
+    "__version__",
+]
 
 
 def verify_bundle(bundle):
@@ -26,10 +57,12 @@ def audit_repository(repo="."):
     try:
         return _audit(Path(repo))
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {"schema": "lifeboat.repository-audit.v1",
-                "audit": {"status": "blocked"},
-                "execution": {"status": "not-run"},
-                "reason": "unable to read committed Git tree"}
+        return {
+            "schema": "lifeboat.repository-audit.v1",
+            "audit": {"status": "blocked"},
+            "execution": {"status": "not-run"},
+            "reason": "unable to read committed Git tree",
+        }
 
 
 def execute_bundle(bundle, *, profile, image, timeout=120):

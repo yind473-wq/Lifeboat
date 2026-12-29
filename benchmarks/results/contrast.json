@@ -1,0 +1,517 @@
+{
+  "chromium": "161.0.8219.4",
+  "measurements": [
+    {
+      "width": 320,
+      "minimum": 8.78,
+      "readings": [
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "minimum": 8.78,
+      "readings": [
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "minimum": 8.78,
+      "readings": [
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 430,
+      "minimum": 8.78,
+      "readings": [
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 520,
+      "minimum": 8.78,
+      "readings": [
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 521,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.83
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 640,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.56
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 720,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 8.93
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 740,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 8.82
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 741,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.95
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 900,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.82
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 1024,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.82
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    },
+    {
+      "width": 1600,
+      "minimum": 5.97,
+      "readings": [
+        {
+          "label": "private",
+          "ratio": 5.97
+        },
+        {
+          "label": "openGuide",
+          "ratio": 13.27
+        },
+        {
+          "label": "eyebrow",
+          "ratio": 8.78
+        },
+        {
+          "label": "带走项目，找回文",
+          "ratio": 13.14
+        },
+        {
+          "label": "把项目保存为可验",
+          "ratio": 9.97
+        },
+        {
+          "label": "检查文件",
+          "ratio": 13.27
+        },
+        {
+          "label": "保存救生包",
+          "ratio": 13.27
+        },
+        {
+          "label": "验证恢复",
+          "ratio": 13.27
+        }
+      ]
+    }
+  ]
+}

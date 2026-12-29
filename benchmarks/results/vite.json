@@ -1,0 +1,26 @@
+{
+  "vite": "vite/8.4.5 linux-x64 node-v24.22.3",
+  "contract": "52b773aee046f96d99d9167fa607a73a3b5931dab7744d79c92a1924c2228a02",
+  "required": 4,
+  "roundtrip": "passed",
+  "without_lazy_chunk": {
+    "ordinary_roundtrip": "passed",
+    "contract": "incomplete",
+    "chain": [
+      "dist/index.html",
+      "dist/assets/index-DeQR7FqN.js",
+      "dist/assets/catalog-BjLIBsx_.js"
+    ]
+  },
+  "chromium": {
+    "complete": {
+      "heading": true,
+      "items_after_click": 3
+    },
+    "missing": {
+      "heading": true,
+      "items_after_click": 0,
+      "chunk_http_status": 404
+    }
+  }
+}

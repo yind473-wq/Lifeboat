@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lifeboat:drill:v1",
+  "title": "Lifeboat restore rehearsal",
+  "description": "Aggregate fields are stable. A passing drill only covers retained bytes and declared requirements.",
+  "type": "object",
+  "required": ["schema", "status", "execution", "authenticity"],
+  "properties": {
+    "schema": {"const": "lifeboat.drill.v1"},
+    "status": {"enum": ["passed", "incomplete", "blocked"]},
+    "execution": {"const": "not-run"},
+    "authenticity": {"const": "not-established"},
+    "mode": {"enum": ["existing", "roundtrip"]},
+    "scope": {"const": "committed-git-blobs-only"},
+    "commit": {"type": "string", "pattern": "^[a-f0-9]{40}([a-f0-9]{24})?$"},
+    "inventory_id": {"$ref": "#/$defs/id"},
+    "observed_inventory_id": {"$ref": "#/$defs/id"},
+    "files_id": {"$ref": "#/$defs/id"},
+    "policy": {"type": "string"},
+    "fail_on_omissions": {"type": "boolean"},
+    "contract_pin_checked": {"type": "boolean"},
+    "files": {"type": "integer", "minimum": 1, "maximum": 5000},
+    "bytes": {"$ref": "#/$defs/count"},
+    "omitted": {"$ref": "#/$defs/count"},
+    "project_zip_readback": {"enum": ["passed", "not-run"]},
+    "exclusions": {"type": "object", "additionalProperties": {"$ref": "#/$defs/count"}},
+    "comparison": {
+      "type": "object", "required": ["exact", "missing", "different", "extra", "matches"],
+      "properties": {
+        "exact": {"$ref": "#/$defs/count"},
+        "missing": {"$ref": "#/$defs/count"},
+        "different": {"$ref": "#/$defs/count"},
+        "extra": {"$ref": "#/$defs/count"},
+        "matches": {"type": "boolean"}
+      }
+    },
+    "contract": {
+      "type": "object",
+      "required": ["contract_id", "status", "entrypoints", "required_files", "unavailable", "affected_entrypoints"],
+      "properties": {
+        "contract_id": {"$ref": "#/$defs/id"},
+        "status": {"enum": ["passed","incomplete"]},
+        "entrypoints": {"$ref": "#/$defs/count"},
+        "required_files": {"$ref": "#/$defs/count"},
+        "unavailable": {"$ref": "#/$defs/count"},
+        "affected_entrypoints": {"$ref": "#/$defs/count"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["contract_pin_checked"],
+        "properties": {"contract_pin_checked": {"const": true}, "status": {"enum": ["passed", "incomplete"]}}
+      },
+      "then": {"required": ["contract"]}
+    },
+    {
+      "if": {"properties": {"status": {"const": "blocked"}}},
+      "then": {"required": ["code","stage"]},
+      "else": {"required": ["commit","scope","mode","policy","inventory_id","observed_inventory_id",
+        "files_id","files","bytes","omitted","fail_on_omissions","exclusions","comparison","project_zip_readback"]}
+    },
+    {
+      "if": {"properties": {"status": {"const": "passed"}}},
+      "then": {
+        "properties": {
+          "project_zip_readback": {"const": "passed"},
+          "comparison": {"properties": {"matches": {"const": true}}},
+          "contract": {"properties": {"status": {"const": "passed"}}}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "id": {"type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64}
+  }
+}

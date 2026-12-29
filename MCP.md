@@ -1,58 +1,51 @@
-# Lifeboat MCP adapter (v0.9 preview)
+# Lifeboat for AI agents
 
-This optional adapter uses the MCP Python SDK v1 API and local stdio transport.
-It is not a hosted HTTP service or an account integration. The v1 dependency
-range is intentional; v2 compatibility has not been established.
+The optional adapter is a local stdio server using MCP Python SDK v1. It exposes four read-only operations. The core package needs no MCP dependency. The adapter has no HTTP endpoint and makes no calls to AI providers.
 
-## Install
+## Attach a private workspace
 
-From a reviewed Lifeboat checkout, in a virtual environment:
+Install from a reviewed checkout into a dedicated virtual environment. The optional dependency may require network access during installation. Use the installed lab from [SDK.md](SDK.md) to generate sample inputs.
 
-    python -m pip install '.[mcp]'
+```sh
+python -m pip install '.[mcp]'
+python -I examples/first_recovery.py --keep mcp-lab
+lifeboat-mcp --workspace /absolute/path/to/mcp-lab/inputs
+```
 
-Run:
+A client normally starts the process itself. Adjust the absolute paths and client-specific configuration. Windows uses `Scripts/lifeboat-mcp.exe`.
 
-    lifeboat-mcp --workspace /absolute/path/to/dedicated-bundles
-
-For a desktop MCP client that supports a local stdio server, use the absolute
-path to the virtual environment's executable. Example client configuration:
-
-    {
-      "mcpServers": {
-        "lifeboat": {
-          "command": "/absolute/path/to/venv/bin/lifeboat-mcp",
-          "args": ["--workspace", "/absolute/path/to/dedicated-bundles"]
-        }
-      }
+```json
+{
+  "mcpServers": {
+    "lifeboat": {
+      "command": "/absolute/path/to/venv/bin/lifeboat-mcp",
+      "args": ["--workspace", "/absolute/path/to/mcp-lab/inputs"]
     }
+  }
+}
+```
 
-Client configuration syntax and support vary. On Windows use the actual
-Scripts/lifeboat-mcp.exe path. The server does not expose an HTTP endpoint,
-so clients requiring remote MCP cannot connect to it directly.
+| Tool | Parameters | What the client may infer |
+| --- | --- | --- |
+| `verify_project_bundle` | `bundle` | `integrity.status` covers declared file content |
+| `verify_project_handoff` | `bundle`, `sidecar` | `binding` ties the record to the exact inner archive, `integrity` checks retained files |
+| `plan_project_recovery` | `inventory`, `bundles`, optional `expect` | Coverage, minimum source count, exposure and plan ID |
+| `assess_project_components` | `inventory`, `contract`, `bundles`, optional `expect` and `expect_contract` | Aggregate reachability. Check `project_status` separately from `status` |
 
-## Tools
+Example arguments for `plan_project_recovery` with the lab files follow.
 
-- verify_project_bundle(bundle): verify a workspace-relative .lifeboat file.
-- verify_project_handoff(bundle, sidecar): verify a workspace-relative bundle
-  and .json sidecar binding. No notes are returned.
+```json
+{
+  "inventory": "inventory.json",
+  "bundles": ["recent.lifeboat", "older.lifeboat"],
+  "expect": "00cb12737f3a71376a6f19e45d7aa86aa1d57d93d934709040bb44a314fa3fb0"
+}
+```
 
-Results preserve the existing verification schemas, but failure reasons are
-redacted; path validation failures use lifeboat.mcp-error.v1. No project code
-execution, directory listing, source export, file edits or Git audit is
-exposed through MCP. Integrity does not establish provenance or build success.
+With just the recent copy, expect `incomplete` and 2 available files. With both, expect `ready` and 4. The caller supplies the filenames. Add `"contract": "contract.json"` to try component assessment. For real evidence, collect reference IDs independently when the project is known good. Require explicit pin checks for decisions that depend on trusted identity. A client should stop on `blocked`, missing fields, unknown schema or transport errors. Ask the user to review a local plan before any separate recovery or execution. No MCP tool can perform a write, fetch, salvage, execution or directory listing.
 
-## Trust boundary
+## Boundary
 
-Use a dedicated directory containing only selected files, not your home
-directory, and do not expose the process to untrusted remote clients.
-Absolute paths, traversal, wrong extensions and symlinks are rejected.
-The workspace is a logical restriction, not an OS sandbox: the process
-runs with your user permissions and assumes no hostile concurrent
-filesystem changes or attacker-controlled hardlinks. Use OS isolation
-when appropriate. Archive and sidecar parsing use the core verifier limits.
-The adapter does not itself send files over the network; an AI client may
-send returned tool reports to its provider according to its own settings.
+Workspace paths must be relative. Only regular `.lifeboat` and `.json` files of the expected kind are accepted. Absolute paths, traversal, symlinks and wrong extensions are rejected. Keep only approved inputs in a dedicated private directory. The server runs with your permissions and assumes a trusted directory, no competing writers and no attacker-controlled hard links. Use OS isolation for stronger separation.
 
-The optional integration is tested in CI using an actual MCP stdio session
-with synthetic fixtures. Individual third-party clients are not certified.
-Core CLI/SDK works without MCP installed.
+Results contain no project notes, source text or path mapping. Failures redact underlying errors. Path validation uses `lifeboat.mcp-error.v1`. Counts, sizes, status and fingerprints can still reveal metadata. The client sees the arguments and might upload arguments or results according to its own data policy. Do not expose the process to remote clients. The [stdio smoke test](tests/mcp_smoke.py) negotiates a real session against synthetic inputs. Individual commercial AI clients and MCP SDK v2 remain unverified.

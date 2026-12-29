@@ -1,0 +1,44 @@
+{
+  "commit": "fd4a00f8a74c93ace87f94fcc10537d0a8ef5d4f",
+  "inventory_id": "cb5086a04288f1de0945f787b474b917590f777035853406179644a2dcb5e698",
+  "plan_id": "08ccb419a98ed190f29ba5a8e7f601a94e020a1bf13c6254ce3b812f0f2dafd9",
+  "files": 116,
+  "bytes": 736244,
+  "single_input_coverage": [
+    58,
+    58
+  ],
+  "single_input_writes": 0,
+  "recovered_from_moved_paths": 116,
+  "git_archive_equal": true,
+  "reversed_input_replay": "passed",
+  "offline_page_rebuild_equal": true,
+  "page_sha256": "b7f65f8323d0152e864c3b4a0dd143b8866a15ab979d2822b407c24b771578d2",
+  "wheel_rebuild_equal": true,
+  "rebuilt": {
+    "wheel": "lifeboat_recovery-1.1.0.dev0-py3-none-any.whl",
+    "bytes": 60203,
+    "sha256": "5a4878ecec12ce42519c8d05f5fa1a159e2b7b7bbdb3bd01c5c54ad9151e1d51",
+    "equal_builds": 2,
+    "payload_files": 33,
+    "source_date_epoch": 315532800,
+    "python": "3.12.16",
+    "tools": {
+      "setuptools": "84.2.1",
+      "build": "1.6.1",
+      "wheel": "0.48.0"
+    }
+  },
+  "fresh_install_lab": {
+    "inventory_id": "00cb12737f3a71376a6f19e45d7aa86aa1d57d93d934709040bb44a314fa3fb0",
+    "contract_id": "45ecc64ff75fe35aae48ebcc12b6906491408f544bdbc105e900eb070e539306",
+    "plan_id": "bcc2a214d5ae5547b1b55fd4b75a731055c4e480bc789e62d3e856fdff650874",
+    "recent_only": 2,
+    "combined": 4,
+    "restored_bytes_equal": true,
+    "salvage_output_equal": true,
+    "replay": "passed",
+    "reserve_loss_plans": 3,
+    "execution": "not-run"
+  }
+}

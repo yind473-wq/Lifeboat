@@ -1,0 +1,267 @@
+{
+  "chromium": "161.0.8219.4",
+  "checks": [
+    {
+      "width": 390,
+      "state": "landing",
+      "version": "4.14.1",
+      "passed_rules": 25,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p",
+            "li:nth-child(1) > b",
+            "li:nth-child(2) > b",
+            "li:nth-child(3) > b"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "loaded",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "selected-files",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "compact-preview",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "salvage",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "incomplete",
+      "version": "4.14.1",
+      "passed_rules": 28,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "covered",
+      "version": "4.14.1",
+      "passed_rules": 28,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "comparison",
+      "version": "4.14.1",
+      "passed_rules": 28,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".intro > p"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 390,
+      "state": "guide",
+      "version": "4.14.1",
+      "passed_rules": 13,
+      "review": [],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "landing",
+      "version": "4.14.1",
+      "passed_rules": 25,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide",
+            "li:nth-child(1) > b",
+            "li:nth-child(2) > b",
+            "li:nth-child(3) > b"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "loaded",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "selected-files",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "compact-preview",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "salvage",
+      "version": "4.14.1",
+      "passed_rules": 26,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "incomplete",
+      "version": "4.14.1",
+      "passed_rules": 28,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "covered",
+      "version": "4.14.1",
+      "passed_rules": 28,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "comparison",
+      "version": "4.14.1",
+      "passed_rules": 22,
+      "review": [
+        {
+          "rule": "color-contrast",
+          "targets": [
+            ".private",
+            "#openGuide"
+          ]
+        }
+      ],
+      "violations": []
+    },
+    {
+      "width": 1280,
+      "state": "guide",
+      "version": "4.14.1",
+      "passed_rules": 13,
+      "review": [],
+      "violations": []
+    }
+  ]
+}

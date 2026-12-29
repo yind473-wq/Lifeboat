@@ -1,0 +1,74 @@
+{
+  "synthetic": true,
+  "cases": 51,
+  "github_or_other_live_secrets": false,
+  "git_snapshot": {
+    "confusion": {
+      "tp": 20,
+      "tn": 17,
+      "fp": 5,
+      "fn": 9
+    },
+    "exceptions": {
+      "fp": [
+        "node_reference",
+        "python_reference",
+        "test_placeholder",
+        "test_placeholders",
+        "pseudocode"
+      ],
+      "fn": [
+        "deployment_key",
+        "credentials",
+        "docker_config",
+        "basic_url",
+        "bearer",
+        "short_password",
+        "encoded",
+        "split_across_tokens",
+        "utf16"
+      ]
+    },
+    "recall": 0.6897,
+    "false_positive_rate": 0.2273
+  },
+  "offline_page": {
+    "confusion": {
+      "tp": 13,
+      "tn": 15,
+      "fp": 7,
+      "fn": 16
+    },
+    "exceptions": {
+      "fp": [
+        "dist_env",
+        "node_reference",
+        "python_reference",
+        "test_placeholder",
+        "test_placeholders",
+        "pseudocode",
+        "file_named_secret"
+      ],
+      "fn": [
+        "deployment_key",
+        "ssh_ecdsa",
+        "git_credentials",
+        "docker_config",
+        "java",
+        "kotlin",
+        "rust",
+        "shell",
+        "extensionless",
+        "binary_with_ascii",
+        "basic_url",
+        "bearer",
+        "short_password",
+        "encoded",
+        "split_across_tokens",
+        "utf16"
+      ]
+    },
+    "recall": 0.4483,
+    "false_positive_rate": 0.3182
+  }
+}
