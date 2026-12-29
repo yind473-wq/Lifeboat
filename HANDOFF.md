@@ -4,11 +4,11 @@ An outer ZIP produced by the browser contains three files: `project.lifeboat` (b
 
 ## Opening a transfer
 
-The 1.1 development checkout supports direct import of an outer ZIP up to 80 MiB. Select the ZIP on its own. Its filename can change. The browser looks for the three exact names above at the ZIP root. If two or more match, it requires the complete set with no additional files, so it cannot silently drop unrelated payloads. Folder imports, multiple selections and ordinary ZIPs with just one matching name keep their original layout.
+The 1.1 development checkout supports direct import of an outer ZIP up to 80 MiB. Select the ZIP on its own. Its filename can change, but keep the `.zip` extension. The browser looks for the three exact names above at the ZIP root. If two or more match, it requires the complete set with no additional files, so it cannot silently drop unrelated payloads. Folder imports, multiple selections and ordinary ZIPs with just one matching name keep their original layout.
 
 The browser checks the sidecar schema and its 256 KiB limit, compares the size and SHA-256 of the exact inner bundle, then verifies every retained project file against the inner manifest. It opens only one transfer layer. Only project files enter the workspace. Notes and Markdown stay in the original ZIP and are never copied into the editor. A matching digest does not establish who wrote the notes or whether they were edited.
 
-For the published v1.0.0 app or a larger outer ZIP, extract the ZIP first. Use the Python checker on the two extracted files before opening `project.lifeboat` to check the sidecar binding. Opening the bundle alone only verifies its contents.
+For the published v1.0.0 app or a larger outer ZIP, [check the transfer](#diagnose-a-transfer-zip--排查迁移包问题) before extracting a copy into a new folder. Open `project.lifeboat` on its own. Opening the bundle alone only verifies its contents.
 
 ## Choose the appropriate disclosure level
 
@@ -42,7 +42,7 @@ From a trusted source checkout with Python 3.10+, check a browser export before 
 python -I scripts/check_transfer.py lifeboat-transfer.zip
 ```
 
-The JSON report gives a `next_step` and identifies which check failed. Exit code 0 requires all three checks to pass. Exit code 1 means verification did not finish successfully. A skipped check reads `not-run`.
+The JSON report gives a `next_step` and identifies which check failed. Exit code 0 requires all three checks to pass. Exit code 1 means verification did not finish successfully. A skipped check reads `not-run`. If a verified transfer lost its extension, add `.zip` to a copy of the file, for example `backup.bin.zip`. Do not compress it again.
 
 | Check / 检查项 | What to do on failure / 失败时的处理方法 |
 | --- | --- |
@@ -52,4 +52,4 @@ The JSON report gives a `next_step` and identifies which check failed. Exit code
 
 The [checker](scripts/check_transfer.py) targets the original browser format. It accepts a single-volume ZIP without a ZIP comment, up to 81 MiB including overhead, with an inner bundle up to 80 MiB and each note file up to 256 KiB. The browser's direct import limit remains 80 MiB. Verification uses private temporary storage and never executes the project. A pass does not authenticate the notes or guarantee that a build will work.
 
-该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。外层 ZIP 超过 80 MiB 或使用已发布的 v1.0.0 时，校验通过后请解压副本，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。
+该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。如果校验通过的迁移包丢失了扩展名，给副本补上 `.zip`（例如 `backup.bin.zip`），无需重新压缩。外层 ZIP 超过 80 MiB 或使用已发布的 v1.0.0 时，将副本解压到新文件夹，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。

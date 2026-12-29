@@ -11,12 +11,15 @@ import warnings
 import zipfile
 from pathlib import Path
 
+from scripts.check_transfer import BROWSER_LIMIT, recovery_hint
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_transfer.py"
 
 
-def archive(entries):
+def archive(entries, *, compression=zipfile.ZIP_STORED, comment=b""):
     output = io.BytesIO()
-    with zipfile.ZipFile(output, "w") as z:
+    with zipfile.ZipFile(output, "w", compression=compression) as z:
+        z.comment = comment
         for name, data in entries:
             z.writestr(name, data)
     return output.getvalue()
@@ -59,10 +62,12 @@ def transfer_entries(*, wrong_digest=False, changed_payload=False):
 
 
 class CheckTransferTests(unittest.TestCase):
-    def check_report(self, data, archive_status, binding="not-run", integrity="not-run"):
+    def check_report(
+        self, data, archive_status, binding="not-run", integrity="not-run", *, suffix=".zip"
+    ):
         with tempfile.TemporaryDirectory(prefix="private-work-") as temp:
             work = Path(temp).resolve()
-            source = work / "private-renamed.zip"
+            source = work / ("private-renamed" + suffix)
             source.write_bytes(data)
             for name in ("project.lifeboat", "handoff.json", "HANDOFF.md"):
                 (work / name).write_bytes(b"keep this file")
@@ -87,9 +92,51 @@ class CheckTransferTests(unittest.TestCase):
         self.assertEqual(report["authenticity"], "not-established")
         self.assertIsInstance(report["next_step"], str)
         self.assertTrue(report["next_step"].strip())
+        return report["next_step"]
 
     def test_renamed_transfer(self):
         self.check_report(archive(transfer_entries()), "passed", "passed", "passed")
+
+    def test_deflated_transfer(self):
+        data = archive(transfer_entries(), compression=zipfile.ZIP_DEFLATED)
+        self.check_report(data, "passed", "passed", "passed")
+
+    def test_inconsistent_local_header_stops_before_recovery(self):
+        # Only the first local header changes. The directory and payload still agree.
+        for offset in (14, 18, 22):  # CRC, compressed size, original size
+            with self.subTest(offset=offset):
+                data = bytearray(archive(transfer_entries()))
+                data[offset] ^= 1
+                hint = self.check_report(data, "failed", suffix=".bin")
+                self.assertNotIn("Add .zip", hint)
+
+    def test_zip_comment_is_outside_the_transfer_format(self):
+        self.check_report(archive(transfer_entries(), comment=b"private-note"), "failed")
+
+    def test_transfer_with_wrong_extension(self):
+        data = archive(transfer_entries())
+        for suffix in ("", ".bin", ".lifeboat"):
+            with self.subTest(suffix=suffix):
+                hint = self.check_report(data, "passed", "passed", "passed", suffix=suffix)
+                self.assertIn(".zip", hint)
+                self.assertIn("copy", hint)
+
+    def test_renaming_and_browser_limit_are_independent(self):
+        renamed = Path("private-download.bin")
+        exact = recovery_hint(renamed, BROWSER_LIMIT)
+        self.assertIn(".zip", exact)
+        self.assertIn("Select only the ZIP", exact)
+        self.assertNotIn("exceeds", exact)
+
+        large = recovery_hint(renamed, BROWSER_LIMIT + 1)
+        self.assertLess(large.index(".zip"), large.index("Extract"))
+        self.assertIn("project.lifeboat", large)
+        self.assertNotIn("Select only the ZIP", large)
+        self.assertNotIn("private-", large)
+
+        upper = recovery_hint(Path("private-archive.ZIP"), BROWSER_LIMIT + 1)
+        self.assertNotIn("Add .zip", upper)
+        self.assertIn("Extract", upper)
 
     def test_wrong_sidecar_digest_stops_before_integrity_check(self):
         self.check_report(archive(transfer_entries(wrong_digest=True)), "passed", "failed")

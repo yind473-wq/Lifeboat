@@ -3,12 +3,9 @@
 import argparse
 import json
 import os
-import stat
 import struct
 import sys
 import tempfile
-import zipfile
-import zlib
 from pathlib import Path
 
 # Use the verifier in this trusted checkout even under python -I.
@@ -16,6 +13,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import verify_handoff
+from tools.archive import INVALID, checked_directory, hash_entry
 from tools.handoff import MAX_SIDECAR
 
 MIB = 1024 * 1024
@@ -29,72 +27,51 @@ class TransferError(ValueError):
     """A fixed, safe diagnostic without user-controlled paths or notes."""
 
 
-def check_directory(stream) -> int:
-    """Bound central-directory allocation before zipfile constructs its entry list."""
-    size = os.fstat(stream.fileno()).st_size
-    if size > MAX_TRANSFER:
-        raise TransferError("The transfer exceeds 81 MiB. Check the original export and its size.")
-    # Browser exports have one ordinary ZIP directory, no ZIP64 and no comment.
-    if size < 22:
-        raise TransferError("Incomplete transfer ZIP. Obtain a complete copy.")
-    stream.seek(-22, os.SEEK_END)
-    signature, disk, start, entries, total, length, offset, comment = struct.unpack(
-        "<4s4H2IH", stream.read(22)
-    )
-    if (
-        signature != b"PK\x05\x06"
-        or disk
-        or start
-        or comment
-        or entries != total
-        or length > 256 * 1024
-        or offset + length != size - 22
-    ):
-        raise TransferError(
-            "Invalid or unsupported ZIP directory. Use the original browser export."
-        )
-    if total != len(LIMITS):
-        raise TransferError("Expected exactly three files. Select the original transfer ZIP.")
-    return size
-
-
 def stage_transfer(source: Path, folder: Path) -> int:
-    if not source.is_file():
-        raise TransferError("Select an existing transfer ZIP file.")
-    with source.open("rb") as stream:
-        size = check_directory(stream)
-        with zipfile.ZipFile(stream) as archive:
-            copy_parts(archive, folder)
+    # Use the SDK's bounded reader so conflicting local headers and central
+    # directory records are rejected before reporting an archive as restorable.
+    with checked_directory(source, None) as (reader, names):
+        size = os.fstat(reader.stream.fileno()).st_size
+        if size > MAX_TRANSFER:
+            raise TransferError("The transfer exceeds 81 MiB. Check the original export.")
+        # Browser exports have a smaller directory than general bundles and no comment.
+        reader.stream.seek(-22, os.SEEK_END)
+        signature, length, comment = struct.unpack("<4s8xI4xH", reader.stream.read(22))
+        if signature != b"PK\x05\x06" or comment or length > 256 * 1024:
+            raise TransferError("Unsupported ZIP directory. Use the original browser export.")
+        if names.keys() != LIMITS.keys():
+            raise TransferError(
+                "Select the original ZIP with project.lifeboat, handoff.json and HANDOFF.md "
+                "at its root. For a bundle alone use python -I tools/verify.py project.lifeboat."
+            )
+        for name, limit in LIMITS.items():
+            if names[name].file_size > limit:
+                raise TransferError(f"Oversized {name}. Request the original browser export.")
+
+        # Check all three payloads, but only write the two fixed names needed by the SDK.
+        hash_entry(reader, "HANDOFF.md", names["HANDOFF.md"].file_size)
+        for name in ("project.lifeboat", "handoff.json"):
+            with (folder / name).open("xb") as output:
+                hash_entry(reader, name, names[name].file_size, output)
     return size
 
 
-def copy_parts(archive: zipfile.ZipFile, folder: Path) -> None:
-    entries = archive.infolist()
-    if len(entries) != len(LIMITS) or {i.orig_filename for i in entries} != set(LIMITS):
-        raise TransferError(
-            "Select the original transfer ZIP with exactly project.lifeboat, handoff.json "
-            "and HANDOFF.md at its root. Use lifeboat verify for a bundle alone."
+def recovery_hint(source: Path, size: int) -> str:
+    """Choose how to open a verified transfer without changing the original file."""
+    steps = ["Keep the original."]
+    if not source.name.lower().endswith(".zip"):
+        steps.append("Add .zip to the name of a copy.")
+    if size > BROWSER_LIMIT:
+        steps.append(
+            "The ZIP exceeds 80 MiB. Extract it into a new folder and open "
+            "project.lifeboat separately."
         )
-    for name, limit in LIMITS.items():
-        info = archive.getinfo(name)
-        if (
-            stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG)
-            or info.flag_bits & 1
-            or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
-            or info.file_size > limit
-        ):
-            raise TransferError(
-                f"Unsupported or oversized {name}. Request the original browser export."
-            )
-    # Use only fixed destination names. Read through EOF for ZIP CRC checks.
-    for name in LIMITS:
-        with archive.open(name) as reader:
-            if name == "HANDOFF.md":
-                reader.read()
-                continue
-            with (folder / name).open("xb") as output:
-                while chunk := reader.read(MIB):
-                    output.write(chunk)
+    else:
+        steps.append(
+            "Select only the ZIP in the source app. In v1.0.0, extract the ZIP into a new "
+            "folder and open project.lifeboat."
+        )
+    return " ".join(steps)
 
 
 def diagnose(source: Path) -> dict[str, str]:
@@ -121,23 +98,13 @@ def diagnose(source: Path) -> dict[str, str]:
             )
         elif result["integrity"] != "passed":
             hint = "The bundle failed verification. Keep the original and try another backup."
-        elif size > BROWSER_LIMIT:
-            hint = "The ZIP exceeds 80 MiB. Extract a copy and open project.lifeboat separately."
         else:
-            hint = "Open the transfer in the source app. In v1.0.0 extract a copy and open project.lifeboat."
+            hint = recovery_hint(source, size)
     except TransferError as exc:
         hint = str(exc)
     except OSError:
         hint = "Check file access and free space in the temporary directory, then retry."
-    except (
-        zipfile.BadZipFile,
-        ValueError,
-        EOFError,
-        RuntimeError,
-        zlib.error,
-        struct.error,
-        OverflowError,
-    ):
+    except INVALID:
         hint = "Cannot read the archive. Keep the original and obtain another copy."
     result["next_step"] = hint
     return result

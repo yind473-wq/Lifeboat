@@ -21,6 +21,36 @@ const run=s=>vm.runInContext(s,ctx);
  assert.equal(opened.files[0].text, '<h1>Demo</h1>');
  assert.equal(opened.manifest.omitted.length, 1);
 
+ // Follow the offline checker's advice on the original export, without re-packing it.
+ // Both a renamed ZIP copy and the extracted bundle must recover only project bytes.
+ const sample = await run(`(async () => {
+   const files = [
+     entry('目录/hello.txt', enc.encode('你好 🌊')),
+     entry('assets/image.bin', Uint8Array.of(0, 255, 128, 65)),
+     entry('empty.txt', new Uint8Array()),
+     entry('.env', enc.encode('KEY=example')),
+   ];
+   return makeTransfer(files, scan(files, 'recovery'), {goal:'private note'});
+ })()`);
+ ctx.originalZip = sample.zip;
+ ctx.extractedBundle = await run(
+   "readZip(originalZip).then(rows => rows.find(f => f.path === 'project.lifeboat').bytes)"
+ );
+ for (const name of ['backup.zip', 'backup.bin.zip', 'backup.lifeboat.zip', 'project.lifeboat']) {
+   const outer = name.endsWith('.zip');
+   ctx.recoveryInput = new File([outer ? sample.zip : ctx.extractedBundle], name);
+   const project = await run('readProject([recoveryInput])');
+   assert.equal(project.transfer, outer);
+   assert.equal(project.manifest.omitted.length, 1);
+   ctx.recovered = project.files;
+   const restored = await run('readZip(writeZip(recovered))');
+   assert.deepEqual(Object.fromEntries(Array.from(restored, f => [f.path, Array.from(f.bytes)])), {
+     '目录/hello.txt': Array.from(new TextEncoder().encode('你好 🌊')),
+     'assets/image.bin': [0, 255, 128, 65],
+     'empty.txt': [],
+   });
+ }
+
  const replace = (name, bytes) => entries.map(f => f.path === name ? {path:name,bytes} : f);
  const withRecord = text => readOuter(replace('handoff.json', new TextEncoder().encode(text)));
  await assert.rejects(withRecord('{"schema":"duplicate",'+JSON.stringify(rec).slice(1)), /重复/);

@@ -463,8 +463,20 @@ def check_demo(page, work):
 
 
 def check_transfer_import(page, transfer, original):
-    # The exported ZIP was renamed to transfer.zip. Detect it by its contents.
-    page.locator("#zip").set_input_files(str(transfer))
+    # Check the actual download before restoring a copy with the suggested extension.
+    result = subprocess.run(
+        [sys.executable, "-I", str(ROOT / "scripts/check_transfer.py"), str(transfer)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    report = json.loads(result.stdout)
+    assert all(report[key] == "passed" for key in ("archive", "binding", "integrity"))
+    assert "Add .zip" in report["next_step"]
+    copy = transfer.with_name(transfer.name + ".zip")
+    copy.write_bytes(transfer.read_bytes())
+    page.locator("#zip").set_input_files(str(copy))
     expect(page.locator("#status")).to_contain_text("迁移包校验完成")
     expect(page.locator("#compactPanel")).to_be_hidden()
     expect(page.locator("#verifyResult")).to_contain_text("4 个归档文件 SHA-256 一致")
@@ -581,7 +593,7 @@ def test(browser_type, origin, work, mobile):
     expect(page.locator("#packOmissions")).to_be_hidden()
     expect_counts(page.locator("#transferPreview"), 4, 1)
     page.locator("#ctx-goal").fill("Continue the synthetic fixture")
-    transfer = work / "transfer.zip"
+    transfer = work / "transfer.bin"
     download(page, "#transfer", transfer, "lifeboat-transfer.zip")
     with zipfile.ZipFile(transfer) as z:
         assert set(z.namelist()) == {"project.lifeboat", "handoff.json", "HANDOFF.md"}
