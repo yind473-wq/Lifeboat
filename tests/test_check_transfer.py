@@ -25,21 +25,19 @@ def archive(entries, *, compression=zipfile.ZIP_STORED, comment=b""):
     return output.getvalue()
 
 
-def transfer_entries(*, wrong_digest=False, changed_payload=False):
-    original = b"first"
-    member = {
-        "path": "private-source.txt",
-        "bytes": len(original),
-        "sha256": hashlib.sha256(original).hexdigest(),
-    }
-    manifest = {"schema": "lifeboat.bundle.v1", "files": [member], "omitted": []}
+def transfer_entries(*, wrong_digest=False, changed_payload=False, payload=b"first", omitted=()):
+    manifest = {"schema": "lifeboat.bundle.v1", "files": [], "omitted": omitted}
+    entries = []
+    if payload is not None:
+        member = {
+            "path": "private-source.txt",
+            "bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+        manifest["files"].append(member)
+        entries.append(("project/" + member["path"], b"other" if changed_payload else payload))
     # Rebind the exact inner archive even when the file no longer matches its manifest.
-    inner = archive(
-        [
-            ("lifeboat.json", json.dumps(manifest)),
-            ("project/" + member["path"], b"other" if changed_payload else original),
-        ]
-    )
+    inner = archive([("lifeboat.json", json.dumps(manifest)), *entries])
     fields = ("goal", "decisions", "completed", "pending", "checks")
     record = {
         "schema": "lifeboat.handoff.v1",
@@ -63,7 +61,14 @@ def transfer_entries(*, wrong_digest=False, changed_payload=False):
 
 class CheckTransferTests(unittest.TestCase):
     def check_report(
-        self, data, archive_status, binding="not-run", integrity="not-run", *, suffix=".zip"
+        self,
+        data,
+        archive_status,
+        binding="not-run",
+        integrity="not-run",
+        *,
+        suffix=".zip",
+        counts=(1, 0),
     ):
         with tempfile.TemporaryDirectory(prefix="private-work-") as temp:
             work = Path(temp).resolve()
@@ -90,12 +95,32 @@ class CheckTransferTests(unittest.TestCase):
         self.assertEqual((report["archive"], report["binding"], report["integrity"]), expected)
         self.assertEqual(report["execution"], "not-run")
         self.assertEqual(report["authenticity"], "not-established")
+        if integrity == "passed":
+            self.assertEqual((report["files"], report["omitted"]), counts)
+        else:
+            self.assertNotIn("files", report)
+            self.assertNotIn("omitted", report)
         self.assertIsInstance(report["next_step"], str)
         self.assertTrue(report["next_step"].strip())
         return report["next_step"]
 
     def test_renamed_transfer(self):
         self.check_report(archive(transfer_entries()), "passed", "passed", "passed")
+
+    def test_no_files_is_distinct_from_one_zero_byte_file(self):
+        omitted = [{"path": "private-missing.txt", "bytes": 5, "reason": "excluded"}]
+        for payload, count in ((None, 0), (b"", 1)):
+            with self.subTest(count=count):
+                data = archive(transfer_entries(payload=payload, omitted=omitted))
+                hint = self.check_report(
+                    data, "passed", "passed", "passed", suffix=".bin", counts=(count, 1)
+                )
+                if count:
+                    self.assertIn("Add .zip", hint)
+                else:
+                    self.assertIn("no project files", hint)
+                    self.assertIn("another backup", hint)
+                    self.assertNotIn("Add .zip", hint)
 
     def test_deflated_transfer(self):
         data = archive(transfer_entries(), compression=zipfile.ZIP_DEFLATED)

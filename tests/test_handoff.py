@@ -48,6 +48,8 @@ class HandoffTests(unittest.TestCase):
 
     def test_valid(self):
         r = check(self.bundle, self.sidecar)
+        self.assertNotIn("files", r)
+        self.assertNotIn("omitted", r)
         self.assertEqual(
             (r["binding"], r["integrity"], r["execution"]), ("passed", "passed", "not-run")
         )

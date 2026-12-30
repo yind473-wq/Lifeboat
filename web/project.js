@@ -163,12 +163,23 @@ async function load(list) {
     sourceFiles = files;
     render(scan(files, name), manifest);
     if (manifest) {
+      const verification = $("verifyResult");
+      verification.className = files.length ? "positive" : "warn";
+      if (!files.length) {
+        $("status").textContent =
+          (transfer ? "迁移包" : "救生包") + "校验完成，但没有可恢复的项目文件。";
+        verification.textContent =
+          `清单列出 0 个项目文件，记录了 ${manifest.omitted.length} 个排除项。排除项无法从此包找回。`;
+        $("exactInfo").textContent = "请保留原件，尝试其他备份，或从原平台重新导出项目。";
+        $("issues").textContent = "救生包仅包含清单，无法检查项目内容。";
+        return;
+      }
       try {
         setRecord(await referenceFromBundle(manifest), true, original);
       } catch {
         $("exactInfo").textContent += " 此旧版清单无法用于多包恢复。";
       }
-      $("verifyResult").textContent =
+      verification.textContent =
         `救生包完整性验证通过：${files.length} 个归档文件 SHA-256 一致；原清单记录 ${manifest.omitted.length} 个排除项。未验证来源或可运行性。`;
     }
     $("status").textContent = transfer
@@ -233,7 +244,7 @@ function download(data, type, name) {
   }
 }
 $("restore").onclick = () => {
-  if (!current || busy) return;
+  if (!current || busy || !sourceFiles.length) return;
   const status = $(openedManifest ? "exactInfo" : "saveStatus");
   try {
     const files = openedManifest

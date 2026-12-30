@@ -42,7 +42,13 @@ From a trusted source checkout with Python 3.10+, check a browser export before 
 python -I scripts/check_transfer.py lifeboat-transfer.zip
 ```
 
-The JSON report gives a `next_step` and identifies which check failed. Exit code 0 requires all three checks to pass. Exit code 1 means verification did not finish successfully. A skipped check reads `not-run`. If a verified transfer lost its extension, add `.zip` to a copy of the file, for example `backup.bin.zip`. Do not compress it again.
+The JSON report gives a `next_step` and identifies which check failed. Exit code 0 requires all three checks to pass. Exit code 1 means verification did not finish successfully. A skipped check reads `not-run`.
+
+Only a successful check reports the number of project files (`files`) and exclusions recorded in the manifest (`omitted`). An older bundle containing just a manifest can pass with exit code 0 and `"files": 0`. Keep the original and try another backup or export the project again. A zero-byte file counts as one file and can be restored.
+
+三项校验都通过后，报告才会显示项目文件数 `files` 和清单记录的排除项数 `omitted`。旧版救生包可能只有清单，退出码为 0 但 `files` 也为 0。此时没有可恢复的项目文件，请保留原件，尝试其他备份或重新导出项目。零字节文件计为一个文件，可以原样恢复。
+
+If the transfer contains project files but lost its extension, add `.zip` to a copy of the file, for example `backup.bin.zip`. Do not compress it again.
 
 | Check / 检查项 | What to do on failure / 失败时的处理方法 |
 | --- | --- |
@@ -52,4 +58,4 @@ The JSON report gives a `next_step` and identifies which check failed. Exit code
 
 The [checker](scripts/check_transfer.py) targets the original browser format. It accepts a single-volume ZIP without a ZIP comment, up to 81 MiB including overhead, with an inner bundle up to 80 MiB and each note file up to 256 KiB. The browser's direct import limit remains 80 MiB. Verification uses private temporary storage and never executes the project. A pass does not authenticate the notes or guarantee that a build will work.
 
-该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。如果校验通过的迁移包丢失了扩展名，给副本补上 `.zip`（例如 `backup.bin.zip`），无需重新压缩。外层 ZIP 超过 80 MiB 或使用已发布的 v1.0.0 时，将副本解压到新文件夹，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。
+该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。如果校验通过且包含项目文件的迁移包丢失了扩展名，给副本补上 `.zip`（例如 `backup.bin.zip`），无需重新压缩。外层 ZIP 超过 80 MiB 或使用已发布的 v1.0.0 时，将副本解压到新文件夹，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。

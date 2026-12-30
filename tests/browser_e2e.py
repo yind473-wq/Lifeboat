@@ -190,7 +190,7 @@ def cli(*args):
     return json.loads(run.stdout)
 
 
-def make_bundle(path, content, private=False):
+def make_bundle(path, content, private=False, *, omitted=()):
     rows = [
         {"path": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
         for name, raw in content.items()
@@ -199,7 +199,7 @@ def make_bundle(path, content, private=False):
         "schema": "lifeboat.bundle.v1",
         "sensitiveFilesIncluded": private,
         "files": rows,
-        "omitted": [],
+        "omitted": omitted,
     }
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("lifeboat.json", json.dumps(meta))
@@ -473,6 +473,7 @@ def check_transfer_import(page, transfer, original):
     )
     report = json.loads(result.stdout)
     assert all(report[key] == "passed" for key in ("archive", "binding", "integrity"))
+    assert (report["files"], report["omitted"]) == (4, 1)
     assert "Add .zip" in report["next_step"]
     copy = transfer.with_name(transfer.name + ".zip")
     copy.write_bytes(transfer.read_bytes())
@@ -503,6 +504,43 @@ def check_transfer_import(page, transfer, original):
     page.locator("#zip").set_input_files(str(bad))
     expect(page.locator("#status")).to_contain_text("导入失败")
     expect(page.locator("#result")).to_be_hidden()
+
+
+def check_manifest_only(page, work, transfer):
+    bundle = work / "manifest-only.lifeboat"
+    omitted = [{"path": "private-omission.txt", "bytes": 5, "reason": "excluded"}]
+    make_bundle(bundle, {}, omitted=omitted)
+    data = bundle.read_bytes()
+    wrapped = work / "manifest-only.zip"
+    with zipfile.ZipFile(transfer) as source, zipfile.ZipFile(wrapped, "w") as archive:
+        record = json.loads(source.read("handoff.json"))
+        record["bundle"].update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        archive.writestr("project.lifeboat", data)
+        archive.writestr("handoff.json", json.dumps(record))
+        archive.writestr("HANDOFF.md", "Empty backup")
+
+    for source, kind in ((bundle, "救生包"), (wrapped, "迁移包")):
+        page.locator("#zip").set_input_files(str(source))
+        expect(page.locator("#status")).to_contain_text(kind + "校验完成，但没有可恢复的项目文件")
+        expect(page.locator("#verifyResult")).to_have_class("warn")
+        expect(page.locator("#verifyResult")).to_contain_text("1 个排除项")
+        expect(page.locator("#exactInfo")).to_contain_text("其他备份")
+        expect(page.locator("#record")).to_be_hidden()
+        expect(page.locator("#restore")).to_be_disabled()
+        expect(page.locator("#bundle")).to_be_disabled()
+        expect(page.locator("#transfer")).to_be_disabled()
+
+    one = work / "one-file.lifeboat"
+    make_bundle(one, {"empty.txt": b""})
+    page.locator("#zip").set_input_files(str(one))
+    expect(page.locator("#status")).to_contain_text("救生包验证与静态检查完成")
+    expect(page.locator("#verifyResult")).to_have_class("positive")
+    expect(page.locator("#restore")).to_be_enabled()
+    restored = work / "restored-one-file.zip"
+    download(page, "#restore", restored, "restored-project.zip")
+    with zipfile.ZipFile(restored) as archive:
+        assert archive.namelist() == ["empty.txt"]
+        assert archive.read("empty.txt") == b""
 
 
 def check_offline_download(browser, html, work, settings):
@@ -623,6 +661,7 @@ def test(browser_type, origin, work, mobile):
         assert z.read("assets/icon.png") == bytes([0, 255, 127, 3])
 
     check_transfer_import(page, transfer, old_zip)
+    check_manifest_only(page, work, transfer)
 
     page.locator("#zip").set_input_files(str(new_zip))
     expect(page.locator("#status")).to_contain_text("静态检查完成")

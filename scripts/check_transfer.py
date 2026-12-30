@@ -12,9 +12,8 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools import verify_handoff
 from tools.archive import INVALID, checked_directory, hash_entry
-from tools.handoff import MAX_SIDECAR
+from tools.handoff import MAX_SIDECAR, check_with_counts
 
 MIB = 1024 * 1024
 BROWSER_LIMIT = 80 * MIB
@@ -74,8 +73,8 @@ def recovery_hint(source: Path, size: int) -> str:
     return " ".join(steps)
 
 
-def diagnose(source: Path) -> dict[str, str]:
-    result = {
+def diagnose(source: Path) -> dict[str, str | int]:
+    result: dict[str, str | int] = {
         "archive": "failed",
         "binding": "not-run",
         "integrity": "not-run",
@@ -87,7 +86,7 @@ def diagnose(source: Path) -> dict[str, str]:
             folder = Path(directory)
             size = stage_transfer(source, folder)
             result["archive"] = "passed"
-            check = verify_handoff(folder / "project.lifeboat", folder / "handoff.json")
+            check, counts = check_with_counts(folder / "project.lifeboat", folder / "handoff.json")
         result["binding"] = check["binding"]
         result["integrity"] = check["integrity"]
         # The SDK's free-form reason can contain a local path. Only emit fixed advice.
@@ -96,10 +95,17 @@ def diagnose(source: Path) -> dict[str, str]:
                 "Use project.lifeboat and handoff.json from the same export. "
                 "If the record is invalid, request a fresh transfer."
             )
-        elif result["integrity"] != "passed":
+        elif counts is None:
             hint = "The bundle failed verification. Keep the original and try another backup."
         else:
-            hint = recovery_hint(source, size)
+            files, omitted = counts
+            result.update(files=files, omitted=omitted)
+            hint = (
+                recovery_hint(source, size)
+                if files
+                else "This transfer contains no project files. Keep it and try another backup "
+                "or export the original project again."
+            )
     except TransferError as exc:
         hint = str(exc)
     except OSError:
