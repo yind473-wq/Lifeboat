@@ -258,19 +258,65 @@ async function verifyTransfer(files) {
   return verifyBundle(await readZip(new Blob([inner.bytes]), true));
 }
 
+// A root lifeboat.json can also be an ordinary project config. Use the protocol
+// marker, and fail closed on a broken manifest with the bundle's project/ layout.
+function looksLikeBundle(files) {
+  const meta = files.find((f) => f.path === "lifeboat.json");
+  if (!meta) return false;
+  const layout = files.some((f) => f.path.startsWith("project/"));
+  if (meta.size > META_LIMIT) return layout;
+  try {
+    const m = strictManifest(meta.bytes);
+    return (
+      (typeof m?.schema === "string" && m.schema.startsWith("lifeboat.bundle.")) ||
+      (layout && Array.isArray(m?.files) && Array.isArray(m?.omitted))
+    );
+  } catch {
+    return layout;
+  }
+}
+
+async function readStandaloneZip(file) {
+  if (file.size > MAXZIP)
+    throw Error(
+      "ZIP 超过 80 MiB。若是改名的救生包，请将副本改回 .lifeboat。若是迁移包，请先解压，再单独导入 project.lifeboat。",
+    );
+  const snapshot = await file.arrayBuffer();
+  let members;
+  try {
+    members = parseZipDirectory(snapshot, false, MAXTOTAL);
+  } catch (error) {
+    if (!(error instanceof ZipLimitError)) throw error;
+    // Only a strict bundle can use the extra manifest allowance. No fallback
+    // to ordinary source or transfer import after taking this path.
+    members = parseZipDirectory(snapshot, true, MAXTOTAL);
+    const meta = members.find((f) => f.path === "lifeboat.json");
+    if (!meta || members.some((f) => f !== meta && !f.path.startsWith("project/"))) throw error;
+    const total = members.reduce((sum, f) => sum + f.size, 0);
+    if (total - meta.size > MAXTOTAL) throw error;
+    return { files: await readMembers(members, true), bundle: true };
+  }
+  const files = await readMembers(members);
+  const bundle = looksLikeBundle(files);
+  // Recheck the same directory under the stricter bundle rules without
+  // reading the file or inflating the project payload a second time.
+  if (bundle) parseZipDirectory(snapshot, true, MAXTOTAL);
+  return { files, bundle };
+}
+
 // Only a directly selected archive is an import. A folder can contain just one file.
 async function readSelection(list) {
   const first = list[0],
     folder = first.webkitRelativePath?.split("/")[0];
   const standalone = list.length === 1 && !folder;
-  const archive = standalone && /\.(zip|lifeboat)$/i.test(first.name);
-  const bundle = standalone && /\.lifeboat$/i.test(first.name);
-  const standaloneZip = archive && !bundle;
-  if (standaloneZip && first.size > MAXZIP) {
-    throw Error("ZIP 超过 80 MiB。若是迁移包，请先解压，再单独导入 project.lifeboat。");
+  const name = folder || (standalone ? first.name : "选定文件");
+  if (standalone && /\.zip$/i.test(first.name)) {
+    const { files, bundle } = await readStandaloneZip(first);
+    return { files, bundle, standaloneZip: !bundle, name };
   }
-  const files = archive ? await readZip(first, bundle) : await readFiles(list);
-  return { files, bundle, standaloneZip, name: folder || (standalone ? first.name : "选定文件") };
+  const bundle = standalone && /\.lifeboat$/i.test(first.name);
+  const files = bundle ? await readZip(first, true) : await readFiles(list);
+  return { files, bundle, standaloneZip: false, name };
 }
 async function readProject(list) {
   const { files, bundle, standaloneZip, name } = await readSelection(list);

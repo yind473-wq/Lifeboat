@@ -103,12 +103,17 @@ function entry(path, bytes) {
     note: wanted && bytes.length > MAXFILE ? "文本超过 2 MB，未读取" : null,
   };
 }
+// A renamed bundle may need the extra manifest slot or metadata allowance.
+class ZipLimitError extends Error {}
+
 // Validate the entire directory before decoding any members. A recovery
 // may skip unreadable payloads, never unsafe names or invalid envelopes.
 async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) {
   if (file.size > (bundle ? MAXBUNDLE : MAXZIP)) throw Error("归档文件超过容量限制");
-  let b = await file.arrayBuffer(),
-    v = new DataView(b),
+  return parseZipDirectory(await file.arrayBuffer(), bundle, maxPayload, allowDirectories);
+}
+function parseZipDirectory(b, bundle, maxPayload, allowDirectories = false) {
+  let v = new DataView(b),
     u = new Uint8Array(b),
     r16 = (p) => v.getUint16(p, true),
     r32 = (p) => v.getUint32(p, true),
@@ -129,12 +134,9 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
     files = [],
     seen = new Set(),
     limit = bundle ? maxPayload + META_LIMIT : MAXTOTAL;
-  if (
-    count > MAXCOUNT + (bundle ? 1 : 0) ||
-    r32(e + 12) > META_LIMIT ||
-    startDir + r32(e + 12) !== e
-  )
-    throw Error("ZIP 目录长度不符或文件过多");
+  if (count > MAXCOUNT + (bundle ? 1 : 0)) throw new ZipLimitError("ZIP 文件过多");
+  if (r32(e + 12) > META_LIMIT || startDir + r32(e + 12) !== e)
+    throw Error("ZIP 目录长度不符");
   function checkExtra(start, length) {
     const end = start + length;
     while (start < end) {
@@ -178,7 +180,7 @@ async function zipDirectory(file, bundle, maxPayload, allowDirectories = false) 
     if (bundle && !allowDirectories && path === "lifeboat.json" && size > META_LIMIT)
       throw Error("清单过大");
     total += size;
-    if (total > limit) throw Error("归档解压体积超限");
+    if (total > limit) throw new ZipLimitError("归档解压体积超限");
     if (
       off + 30 > startDir ||
       r32(off) !== 0x04034b50 ||
@@ -265,6 +267,9 @@ async function readMember({ path, size, method, checksum, data }, salvage = fals
 
 async function readZip(file, bundle = false, { binary = false, maxPayload = MAXTOTAL } = {}) {
   const members = await zipDirectory(file, bundle, maxPayload);
+  return readMembers(members, binary);
+}
+async function readMembers(members, binary = false) {
   const files = [];
   for (const member of members) {
     const { path, size } = member;

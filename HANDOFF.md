@@ -10,6 +10,8 @@ The browser checks the sidecar schema and its 256 KiB limit, compares the size a
 
 For the published v1.0.0 app or a larger outer ZIP, [check the transfer](#diagnose-a-transfer-zip--排查迁移包问题) before extracting a copy into a new folder. Open `project.lifeboat` on its own. Opening the bundle alone only verifies its contents.
 
+If a download tool renamed the inner bundle to `project.lifeboat.zip`, select it on its own in the development app. A root `lifeboat.json` declaring the bundle format triggers the same directory and file checks as a `.lifeboat` import. Check the inventory ID before restoring. The restored ZIP contains the original project paths without the wrapper. The usual ZIP input limits still apply. If a known bundle exceeds those limits, keep the original and rename a copy back to `.lifeboat`.
+
 ## Choose the appropriate disclosure level
 
 A standard transfer uses the default screening rules plus an exclusion for recognized nested archives. Its manifest still records omitted paths. The private backup toggle never expands the transfer selection. Review retained files, omitted names and notes before sharing.

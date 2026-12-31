@@ -506,6 +506,40 @@ def check_transfer_import(page, transfer, original):
     expect(page.locator("#result")).to_be_hidden()
 
 
+def check_renamed_bundle(page, work, bundle):
+    # A browser may append .zip to the downloaded bundle. The original
+    # inventory and exact paths must survive, including binary and UTF-8 files.
+    renamed = work / "download.lifeboat.zip"
+    renamed.write_bytes(bundle.read_bytes())
+    page.locator("#zip").set_input_files(str(renamed))
+    expect(page.locator("#status")).to_contain_text("救生包验证与静态检查完成")
+    expect(page.locator("#verifyResult")).to_contain_text("原清单记录 1 个排除项")
+    expect(page.locator("#inventoryId")).to_have_text(cli("inventory", bundle)["inventory_id"])
+    expect(page.locator("#compactPanel")).to_be_visible()
+    restored = work / "restored-renamed.zip"
+    download(page, "#restore", restored, "restored-project.zip")
+    with zipfile.ZipFile(bundle) as source, zipfile.ZipFile(restored) as result:
+        paths = [row["path"] for row in json.loads(source.read("lifeboat.json"))["files"]]
+        assert sorted(result.namelist()) == sorted(paths)
+        for path in paths:
+            assert result.read(path) == source.read("project/" + path)
+
+    # A valid ZIP CRC cannot replace verification against the original manifest.
+    damaged = work / "damaged.zip"
+    with (
+        zipfile.ZipFile(bundle) as source,
+        zipfile.ZipFile(damaged, "w", zipfile.ZIP_DEFLATED) as z,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "project/assets/icon.png":
+                data = bytes([1]) + data[1:]
+            z.writestr(name, data)
+    page.locator("#zip").set_input_files(str(damaged))
+    expect(page.locator("#status")).to_contain_text("SHA-256 或长度校验失败")
+    expect(page.locator("#result")).to_be_hidden()
+
+
 def check_manifest_only(page, work, transfer):
     bundle = work / "manifest-only.lifeboat"
     omitted = [{"path": "private-omission.txt", "bytes": 5, "reason": "excluded"}]
@@ -519,7 +553,9 @@ def check_manifest_only(page, work, transfer):
         archive.writestr("handoff.json", json.dumps(record))
         archive.writestr("HANDOFF.md", "Empty backup")
 
-    for source, kind in ((bundle, "救生包"), (wrapped, "迁移包")):
+    renamed = work / "no-files.zip"
+    renamed.write_bytes(data)
+    for source, kind in ((bundle, "救生包"), (wrapped, "迁移包"), (renamed, "救生包")):
         page.locator("#zip").set_input_files(str(source))
         expect(page.locator("#status")).to_contain_text(kind + "校验完成，但没有可恢复的项目文件")
         expect(page.locator("#verifyResult")).to_have_class("warn")
@@ -661,6 +697,7 @@ def test(browser_type, origin, work, mobile):
         assert z.read("assets/icon.png") == bytes([0, 255, 127, 3])
 
     check_transfer_import(page, transfer, old_zip)
+    check_renamed_bundle(page, work, old)
     check_manifest_only(page, work, transfer)
 
     page.locator("#zip").set_input_files(str(new_zip))

@@ -51,6 +51,43 @@ const run=s=>vm.runInContext(s,ctx);
    });
  }
 
+ // The same suffix may name the outer transfer or the bare bundle inside it.
+ const innerRows = await run("readZip(new Blob([extractedBundle]), true)");
+ const meta = innerRows.find(f => f.path === 'lifeboat.json');
+ for (const name of ['download.ZIP', 'backup.lifeboat.zip']) {
+   ctx.renamed = new File([ctx.extractedBundle], name);
+   const recovered = await run('readProject([renamed])');
+   assert.equal(recovered.transfer, false);
+   assert.equal(recovered.manifest.omitted.length, 1);
+   assert.deepEqual(recovered.original.meta, meta.bytes);
+   assert.equal(recovered.original.size, ctx.renamed.size);
+   assert.deepEqual(Array.from(recovered.files, f => f.path),
+     ['目录/hello.txt', 'assets/image.bin', 'empty.txt']);
+   assert.equal((await run("readProject([renamed, new File(['x'], 'note')])")).files[0].path, name);
+   Object.defineProperty(ctx.renamed, 'webkitRelativePath', {value:'archive/'+name});
+   assert.equal((await run('readProject([renamed])')).files[0].path, 'archive/'+name);
+ }
+ const row = (path, text) => ({path, bytes: new TextEncoder().encode(text)});
+ const config = await readOuter([row('lifeboat.json', '{"schema":"tool.settings"}'),
+   row('project/readme.txt', 'ordinary source')]);
+ assert.ok(!config.manifest);
+ assert.deepEqual(Array.from(config.files, f => f.path), ['lifeboat.json', 'project/readme.txt']);
+ await assert.rejects(readOuter([...innerRows, row('extra.txt', 'x')]), /未声明文件/);
+ await assert.rejects(readOuter([...innerRows, row('assets/', '')]), /目录条目/);
+ await assert.rejects(readOuter([row('lifeboat.json', '{'), ...innerRows.filter(f => f !== meta)]));
+
+ // The manifest does not consume one of the 5,000 project slots.
+ const many = await run(`(async () => {
+   const files = Array.from({length: MAXCOUNT}, (_, i) => entry('n'+i, new Uint8Array()));
+   const {zip} = await pack(files, {name:'many', issues:[]}, false);
+   return readProject([new File([zip], 'many.zip')]);
+ })()`);
+ assert.equal(many.files.length, 5000);
+ assert.equal(many.transfer, false);
+ const fullProject = Array.from({length:5000}, (_, i) => row('project/n'+i, ''));
+ await assert.rejects(readOuter([...fullProject, row('notes.txt','')]), /文件过多/);
+ await assert.rejects(readOuter([...fullProject, row('lifeboat.json','{}')]), /清单|文件过多/);
+
  const replace = (name, bytes) => entries.map(f => f.path === name ? {path:name,bytes} : f);
  const withRecord = text => readOuter(replace('handoff.json', new TextEncoder().encode(text)));
  await assert.rejects(withRecord('{"schema":"duplicate",'+JSON.stringify(rec).slice(1)), /重复/);
@@ -75,6 +112,8 @@ const run=s=>vm.runInContext(s,ctx);
  const altered = replace('project.lifeboat',modified).map(f=>f.path==='handoff.json'
    ? {path:f.path,bytes:new TextEncoder().encode(JSON.stringify(rebound))}:f);
  await assert.rejects(readOuter(altered), /SHA-256 或长度校验失败/);
+ ctx.damaged = new File([modified], 'renamed.zip');
+ await assert.rejects(run('readProject([damaged])'), /SHA-256 或长度校验失败/);
 
  // Keep the integration fail-closed even for a stale or inconsistent UI selection.
  run("const shareFiles=[entry('public', enc.encode('public')),entry('.env',enc.encode('other')),entry('archive.zip',enc.encode('other'))];const shareReport=scan(shareFiles,'private');");
