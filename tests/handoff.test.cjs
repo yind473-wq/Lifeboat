@@ -21,6 +21,73 @@ const run=s=>vm.runInContext(s,ctx);
  assert.equal(opened.files[0].text, '<h1>Demo</h1>');
  assert.equal(opened.manifest.omitted.length, 1);
 
+ // Follow the offline checker's advice on the original export, without re-packing it.
+ // Both a renamed ZIP copy and the extracted bundle must recover only project bytes.
+ const sample = await run(`(async () => {
+   const files = [
+     entry('目录/hello.txt', enc.encode('你好 🌊')),
+     entry('assets/image.bin', Uint8Array.of(0, 255, 128, 65)),
+     entry('empty.txt', new Uint8Array()),
+     entry('.env', enc.encode('KEY=example')),
+   ];
+   return makeTransfer(files, scan(files, 'recovery'), {goal:'private note'});
+ })()`);
+ ctx.originalZip = sample.zip;
+ ctx.extractedBundle = await run(
+   "readZip(originalZip).then(rows => rows.find(f => f.path === 'project.lifeboat').bytes)"
+ );
+ for (const name of ['backup.zip', 'backup.bin.zip', 'backup.lifeboat.zip', 'project.lifeboat']) {
+   const outer = name.endsWith('.zip');
+   ctx.recoveryInput = new File([outer ? sample.zip : ctx.extractedBundle], name);
+   const project = await run('readProject([recoveryInput])');
+   assert.equal(project.transfer, outer);
+   assert.equal(project.manifest.omitted.length, 1);
+   ctx.recovered = project.files;
+   const restored = await run('readZip(writeZip(recovered))');
+   assert.deepEqual(Object.fromEntries(Array.from(restored, f => [f.path, Array.from(f.bytes)])), {
+     '目录/hello.txt': Array.from(new TextEncoder().encode('你好 🌊')),
+     'assets/image.bin': [0, 255, 128, 65],
+     'empty.txt': [],
+   });
+ }
+
+ // The same suffix may name the outer transfer or the bare bundle inside it.
+ const innerRows = await run("readZip(new Blob([extractedBundle]), true)");
+ const meta = innerRows.find(f => f.path === 'lifeboat.json');
+ for (const name of ['download.ZIP', 'backup.lifeboat.zip']) {
+   ctx.renamed = new File([ctx.extractedBundle], name);
+   const recovered = await run('readProject([renamed])');
+   assert.equal(recovered.transfer, false);
+   assert.equal(recovered.manifest.omitted.length, 1);
+   assert.deepEqual(recovered.original.meta, meta.bytes);
+   assert.equal(recovered.original.size, ctx.renamed.size);
+   assert.deepEqual(Array.from(recovered.files, f => f.path),
+     ['目录/hello.txt', 'assets/image.bin', 'empty.txt']);
+   assert.equal((await run("readProject([renamed, new File(['x'], 'note')])")).files[0].path, name);
+   Object.defineProperty(ctx.renamed, 'webkitRelativePath', {value:'archive/'+name});
+   assert.equal((await run('readProject([renamed])')).files[0].path, 'archive/'+name);
+ }
+ const row = (path, text) => ({path, bytes: new TextEncoder().encode(text)});
+ const config = await readOuter([row('lifeboat.json', '{"schema":"tool.settings"}'),
+   row('project/readme.txt', 'ordinary source')]);
+ assert.ok(!config.manifest);
+ assert.deepEqual(Array.from(config.files, f => f.path), ['lifeboat.json', 'project/readme.txt']);
+ await assert.rejects(readOuter([...innerRows, row('extra.txt', 'x')]), /未声明文件/);
+ await assert.rejects(readOuter([...innerRows, row('assets/', '')]), /目录条目/);
+ await assert.rejects(readOuter([row('lifeboat.json', '{'), ...innerRows.filter(f => f !== meta)]));
+
+ // The manifest does not consume one of the 5,000 project slots.
+ const many = await run(`(async () => {
+   const files = Array.from({length: MAXCOUNT}, (_, i) => entry('n'+i, new Uint8Array()));
+   const {zip} = await pack(files, {name:'many', issues:[]}, false);
+   return readProject([new File([zip], 'many.zip')]);
+ })()`);
+ assert.equal(many.files.length, 5000);
+ assert.equal(many.transfer, false);
+ const fullProject = Array.from({length:5000}, (_, i) => row('project/n'+i, ''));
+ await assert.rejects(readOuter([...fullProject, row('notes.txt','')]), /文件过多/);
+ await assert.rejects(readOuter([...fullProject, row('lifeboat.json','{}')]), /清单|文件过多/);
+
  const replace = (name, bytes) => entries.map(f => f.path === name ? {path:name,bytes} : f);
  const withRecord = text => readOuter(replace('handoff.json', new TextEncoder().encode(text)));
  await assert.rejects(withRecord('{"schema":"duplicate",'+JSON.stringify(rec).slice(1)), /重复/);
@@ -45,6 +112,8 @@ const run=s=>vm.runInContext(s,ctx);
  const altered = replace('project.lifeboat',modified).map(f=>f.path==='handoff.json'
    ? {path:f.path,bytes:new TextEncoder().encode(JSON.stringify(rebound))}:f);
  await assert.rejects(readOuter(altered), /SHA-256 或长度校验失败/);
+ ctx.damaged = new File([modified], 'renamed.zip');
+ await assert.rejects(run('readProject([damaged])'), /SHA-256 或长度校验失败/);
 
  // Keep the integration fail-closed even for a stale or inconsistent UI selection.
  run("const shareFiles=[entry('public', enc.encode('public')),entry('.env',enc.encode('other')),entry('archive.zip',enc.encode('other'))];const shareReport=scan(shareFiles,'private');");
@@ -67,7 +136,32 @@ const run=s=>vm.runInContext(s,ctx);
  Object.defineProperty(folder,'webkitRelativePath',{value:'backup/transfer.zip'});
  ctx.folder = folder;
  assert.equal((await run('readProject([folder])')).files[0].path,'backup/transfer.zip');
- await assert.rejects(run("readProject([{name:'large.zip',size:MAXZIP+1}])"), /先解压/);
+ // A normal browser export can cross the ZIP limit on notes and headers alone.
+ const large = await run(`(async () => {
+   const files = [entry('data.bin', new Uint8Array(MAXZIP - 1024))];
+   const {zip, record} = await makeTransfer(files, scan(files, 'example'), {});
+   const project = await readProject([new File([zip], 'large.zip')]);
+   return [zip.size > MAXZIP, record.bundle.bytes <= MAXZIP, project.transfer,
+     project.files.length, project.files[0].path, project.files[0].size === MAXZIP - 1024];
+ })()`);
+ assert.deepEqual(Array.from(large), [true, true, true, 1, 'data.bin', true]);
+ // Reject the outer limit before reading. Check the special directory rules
+ // on small archives so negative cases don't need full-size allocations.
+ await assert.rejects(run("readProject([{name:'large.zip',size:81*1024*1024+1}])"), /81 MiB/);
+ const checkDirectory = async rows => {
+   ctx.rows = rows;
+   return run("(async()=>transferDirectory(await writeZip(rows).arrayBuffer()))()");
+ };
+ assert.equal((await checkDirectory(entries)).length, 3);
+ await assert.rejects(checkDirectory([row('readme',''), row('a',''), row('b','')]), /80 MiB/);
+ await assert.rejects(checkDirectory([...entries, row('extra/', '')]), /80 MiB/);
+ await assert.rejects(checkDirectory(entries.slice(0,2)), /80 MiB/);
+ for (const name of ['HANDOFF.md','handoff.json']) {
+   await assert.rejects(checkDirectory(replace(name,new Uint8Array(256*1024+1))), /256 KiB/);
+ }
+ ctx.comment = new Uint8Array(await out.zip.arrayBuffer());
+ ctx.comment[ctx.comment.length-2] = 1;
+ await assert.rejects(run("(async()=>transferDirectory(await new Blob([comment,'x']).arrayBuffer()))()"), /80 MiB/);
  if(process.argv[2]){fs.mkdirSync(process.argv[2],{recursive:true});for(const [n,b] of Object.entries(byName))fs.writeFileSync(path.join(process.argv[2],n),b)}
  console.log('PASS handoff: direct ZIP import, inner tamper rejection, exact archive binding, note round-trip, secret omission, status boundaries, validation');
 })().catch(e=>{console.error(e);process.exit(1)});

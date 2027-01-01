@@ -32,7 +32,7 @@ for (const name of ['photo.ZIP', 'backup.lifeboat']) {
   sandbox.selection = [new File([result.p.zip], name)];
   const direct = await run('readSelection(selection)');
   assert.equal(direct.name, name);
-  assert.equal(direct.bundle, name.endsWith('.lifeboat'));
+  assert.equal(direct.bundle, true);
   assert.ok(direct.files.some(f => f.path === 'lifeboat.json'));
 
   sandbox.selection.push(new File(['notes'], 'notes.txt'));

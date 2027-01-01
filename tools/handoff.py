@@ -23,6 +23,14 @@ MAX_SIDECAR = 256 * 1024
 
 
 def check(bundle, sidecar):
+    """Keep the v1 SDK and CLI report independent of recovery guidance."""
+    report, _ = check_with_counts(bundle, sidecar)
+    return report
+
+
+def check_with_counts(bundle, sidecar):
+    """Return retained and omitted counts only from the verified snapshot."""
+    counts = None
     result = {
         "schema": "lifeboat.handoff-check.v1",
         "binding": "failed",
@@ -112,12 +120,15 @@ def check(bundle, sidecar):
             )
             result["binding"] = "passed"
             report = verify(snapshot)
-            result["integrity"] = report["integrity"]["status"]
-            if result["integrity"] != "passed":
+            integrity = report["integrity"]
+            result["integrity"] = integrity["status"]
+            if result["integrity"] == "passed":
+                counts = (integrity["files"], integrity["omitted"])
+            else:
                 result["reason"] = "bundle integrity check failed"
     except (ValueError, OSError, UnicodeError, RecursionError) as exc:
         result["reason"] = str(exc)
-    return result
+    return result, counts
 
 
 def main():

@@ -122,6 +122,8 @@ async function verifyBundle(files, { binary = false } = {}) {
   return { manifest: m, files: out };
 }
 const CONTEXT_FIELDS = ["goal", "decisions", "completed", "pending", "checks"];
+const MAX_TRANSFER = MAXZIP + 1024 * 1024;
+const NOTE_LIMIT = 256 * 1024;
 function normalizeContext(input) {
   let out = {};
   for (let k of CONTEXT_FIELDS) {
@@ -181,7 +183,7 @@ async function makeTransfer(files, report, context) {
 }
 // Match the v1 handoff schema without copying untrusted notes into the editor.
 function handoffReference(sidecar) {
-  if (sidecar.size > 256 * 1024) throw Error("handoff.json 超过 256 KiB");
+  if (sidecar.size > NOTE_LIMIT) throw Error("handoff.json 超过 256 KiB");
   let record;
   try {
     record = strictManifest(sidecar.bytes);
@@ -240,7 +242,7 @@ function handoffReference(sidecar) {
   return bundle;
 }
 
-async function verifyTransfer(files) {
+function transferParts(files) {
   const inner = files.find((f) => f.path === "project.lifeboat");
   const sidecar = files.find((f) => f.path === "handoff.json");
   const markdown = files.find((f) => f.path === "HANDOFF.md");
@@ -250,12 +252,92 @@ async function verifyTransfer(files) {
   if (!inner || !sidecar || !markdown || files.length !== 3) {
     throw Error("迁移包文件不齐或含额外文件。请检查压缩包，确认是否包含完整的迁移记录和救生包。");
   }
+  return { inner, sidecar, markdown };
+}
+
+async function verifyTransfer(files) {
+  const parts = transferParts(files);
+  if (!parts) return null;
+  const { inner, sidecar } = parts;
   const ref = handoffReference(sidecar);
   if (inner.size !== ref.bytes || (await sha256(inner.bytes)) !== ref.sha256) {
     throw Error("project.lifeboat 与 handoff.json 记录的大小或 SHA-256 不符");
   }
-  // Open exactly one level. The binding alone cannot verify the enclosed files.
-  return verifyBundle(await readZip(new Blob([inner.bytes]), true));
+  // Isolate the bound bytes without another Blob copy of a large transfer.
+  // Only the project files need text decoding, after their hashes match.
+  const snapshot = inner.bytes.slice().buffer;
+  const members = parseZipDirectory(snapshot, true, MAXTOTAL);
+  return verifyBundle(await readMembers(members, true));
+}
+
+// Reserve space above the ordinary ZIP limit only for the three-file export.
+// Match the offline checker's directory and note caps before decoding members.
+function transferDirectory(snapshot) {
+  const notTransfer =
+    "普通 ZIP 上限为 80 MiB。请使用原始迁移包。若是改名的救生包，请将副本改回 .lifeboat。";
+  const end = new DataView(snapshot, snapshot.byteLength - 22);
+  if (
+    end.getUint32(0, true) !== 0x06054b50 ||
+    end.getUint16(20, true) !== 0 ||
+    end.getUint16(10, true) !== 3 ||
+    end.getUint32(12, true) > 256 * 1024
+  )
+    throw Error(notTransfer);
+  const members = parseZipDirectory(snapshot, true, MAXZIP);
+  const parts = transferParts(members);
+  if (!parts) throw Error(notTransfer);
+  if (parts.inner.size > MAXZIP) throw Error("迁移包内的救生包超过 80 MiB，请单独导入救生包。");
+  if (parts.sidecar.size > NOTE_LIMIT || parts.markdown.size > NOTE_LIMIT)
+    throw Error("迁移包中的每份交接说明最多为 256 KiB。");
+  return members;
+}
+
+// A root lifeboat.json can also be an ordinary project config. Use the protocol
+// marker, and fail closed on a broken manifest with the bundle's project/ layout.
+function looksLikeBundle(files) {
+  const meta = files.find((f) => f.path === "lifeboat.json");
+  if (!meta) return false;
+  const layout = files.some((f) => f.path.startsWith("project/"));
+  if (meta.size > META_LIMIT) return layout;
+  try {
+    const m = strictManifest(meta.bytes);
+    return (
+      (typeof m?.schema === "string" && m.schema.startsWith("lifeboat.bundle.")) ||
+      (layout && Array.isArray(m?.files) && Array.isArray(m?.omitted))
+    );
+  } catch {
+    return layout;
+  }
+}
+
+async function readStandaloneZip(file) {
+  if (file.size > MAX_TRANSFER)
+    throw Error(
+      "普通 ZIP 上限为 80 MiB，迁移包上限为 81 MiB。若是改名的救生包，请将副本改回 .lifeboat。",
+    );
+  const snapshot = await file.arrayBuffer();
+  if (file.size > MAXZIP)
+    return { files: await readMembers(transferDirectory(snapshot), true), bundle: false };
+  let members;
+  try {
+    members = parseZipDirectory(snapshot, false, MAXTOTAL);
+  } catch (error) {
+    if (!(error instanceof ZipLimitError)) throw error;
+    // Only a strict bundle can use the extra manifest allowance. No fallback
+    // to ordinary source or transfer import after taking this path.
+    members = parseZipDirectory(snapshot, true, MAXTOTAL);
+    const meta = members.find((f) => f.path === "lifeboat.json");
+    if (!meta || members.some((f) => f !== meta && !f.path.startsWith("project/"))) throw error;
+    const total = members.reduce((sum, f) => sum + f.size, 0);
+    if (total - meta.size > MAXTOTAL) throw error;
+    return { files: await readMembers(members, true), bundle: true };
+  }
+  const files = await readMembers(members);
+  const bundle = looksLikeBundle(files);
+  // Recheck the same directory under the stricter bundle rules without
+  // reading the file or inflating the project payload a second time.
+  if (bundle) parseZipDirectory(snapshot, true, MAXTOTAL);
+  return { files, bundle };
 }
 
 // Only a directly selected archive is an import. A folder can contain just one file.
@@ -263,14 +345,14 @@ async function readSelection(list) {
   const first = list[0],
     folder = first.webkitRelativePath?.split("/")[0];
   const standalone = list.length === 1 && !folder;
-  const archive = standalone && /\.(zip|lifeboat)$/i.test(first.name);
-  const bundle = standalone && /\.lifeboat$/i.test(first.name);
-  const standaloneZip = archive && !bundle;
-  if (standaloneZip && first.size > MAXZIP) {
-    throw Error("ZIP 超过 80 MiB。若是迁移包，请先解压，再单独导入 project.lifeboat。");
+  const name = folder || (standalone ? first.name : "选定文件");
+  if (standalone && /\.zip$/i.test(first.name)) {
+    const { files, bundle } = await readStandaloneZip(first);
+    return { files, bundle, standaloneZip: !bundle, name };
   }
-  const files = archive ? await readZip(first, bundle) : await readFiles(list);
-  return { files, bundle, standaloneZip, name: folder || (standalone ? first.name : "选定文件") };
+  const bundle = standalone && /\.lifeboat$/i.test(first.name);
+  const files = bundle ? await readZip(first, true) : await readFiles(list);
+  return { files, bundle, standaloneZip: false, name };
 }
 async function readProject(list) {
   const { files, bundle, standaloneZip, name } = await readSelection(list);
