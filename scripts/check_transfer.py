@@ -16,10 +16,10 @@ from tools.archive import INVALID, checked_directory, hash_entry
 from tools.handoff import MAX_SIDECAR, check_with_counts
 
 MIB = 1024 * 1024
-BROWSER_LIMIT = 80 * MIB
-# An exported 80 MiB bundle can exceed the browser input limit after wrapping.
-MAX_TRANSFER = BROWSER_LIMIT + MIB
-LIMITS = {"project.lifeboat": BROWSER_LIMIT, "handoff.json": MAX_SIDECAR, "HANDOFF.md": MAX_SIDECAR}
+BUNDLE_LIMIT = 80 * MIB
+# Allow for the two notes and ZIP metadata around a full-size bundle.
+MAX_TRANSFER = BUNDLE_LIMIT + MIB
+LIMITS = {"project.lifeboat": BUNDLE_LIMIT, "handoff.json": MAX_SIDECAR, "HANDOFF.md": MAX_SIDECAR}
 
 
 class TransferError(ValueError):
@@ -60,16 +60,12 @@ def recovery_hint(source: Path, size: int) -> str:
     steps = ["Keep the original."]
     if not source.name.lower().endswith(".zip"):
         steps.append("Add .zip to the name of a copy.")
-    if size > BROWSER_LIMIT:
-        steps.append(
-            "The ZIP exceeds 80 MiB. Extract it into a new folder and open "
-            "project.lifeboat separately."
-        )
-    else:
-        steps.append(
-            "Select only the ZIP in the source app. In v1.0.0, extract the ZIP into a new "
-            "folder and open project.lifeboat."
-        )
+    steps.append("Select only the ZIP in the current development app.")
+    fallback = "In v1.0.0"
+    if size > BUNDLE_LIMIT:
+        steps.append("This transfer fits the 81 MiB limit.")
+        fallback += " or an earlier build with an 80 MiB limit"
+    steps.append(f"{fallback}, extract a copy into a new folder and open project.lifeboat.")
     return " ".join(steps)
 
 

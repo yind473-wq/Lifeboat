@@ -4,11 +4,13 @@ An outer ZIP produced by the browser contains three files: `project.lifeboat` (b
 
 ## Opening a transfer
 
-The 1.1 development checkout supports direct import of an outer ZIP up to 80 MiB. Select the ZIP on its own. Its filename can change, but keep the `.zip` extension. The browser looks for the three exact names above at the ZIP root. If two or more match, it requires the complete set with no additional files, so it cannot silently drop unrelated payloads. Folder imports, multiple selections and ordinary ZIPs with just one matching name keep their original layout.
+The 1.1 development checkout can directly open a browser transfer up to **81 MiB**. Select the ZIP on its own. Its filename can change, but keep the `.zip` extension. The extra 1 MiB accommodates the notes and ZIP headers around a full 80 MiB bundle. Ordinary ZIPs still have an 80 MiB limit.
+
+The browser looks for the three exact names above at the ZIP root. If two or more match, it requires the complete set with no additional files. Above 80 MiB it requires all three entries before reading any payload. The two notes and the ZIP central directory each have a 256 KiB limit. ZIP comments and directory entries are disallowed in that size range. Folder imports, multiple selections and ordinary ZIPs with just one matching name keep their original layout.
 
 The browser checks the sidecar schema and its 256 KiB limit, compares the size and SHA-256 of the exact inner bundle, then verifies every retained project file against the inner manifest. It opens only one transfer layer. Only project files enter the workspace. Notes and Markdown stay in the original ZIP and are never copied into the editor. A matching digest does not establish who wrote the notes or whether they were edited.
 
-For the published v1.0.0 app or a larger outer ZIP, [check the transfer](#diagnose-a-transfer-zip--排查迁移包问题) before extracting a copy into a new folder. Open `project.lifeboat` on its own. Opening the bundle alone only verifies its contents.
+For the published v1.0.0 app, or if an older build rejects the ZIP at 80 MiB, [check the transfer](#diagnose-a-transfer-zip--排查迁移包问题) before extracting a copy into a new folder. Open `project.lifeboat` on its own. Opening the bundle alone only verifies its contents.
 
 If a download tool renamed the inner bundle to `project.lifeboat.zip`, select it on its own in the development app. A root `lifeboat.json` declaring the bundle format triggers the same directory and file checks as a `.lifeboat` import. Check the inventory ID before restoring. The restored ZIP contains the original project paths without the wrapper. The usual ZIP input limits still apply. If a known bundle exceeds those limits, keep the original and rename a copy back to `.lifeboat`.
 
@@ -58,6 +60,6 @@ If the transfer contains project files but lost its extension, add `.zip` to a c
 | `binding` | Request the bundle and JSON from the same export. 请从同一次导出取回救生包和交接记录，切勿修改哈希来消除报错。 |
 | `integrity` | Keep the original and try an independent backup. 保留原件，改用其他备份核对项目文件。 |
 
-The [checker](scripts/check_transfer.py) targets the original browser format. It accepts a single-volume ZIP without a ZIP comment, up to 81 MiB including overhead, with an inner bundle up to 80 MiB and each note file up to 256 KiB. The browser's direct import limit remains 80 MiB. Verification uses private temporary storage and never executes the project. A pass does not authenticate the notes or guarantee that a build will work.
+The [checker](scripts/check_transfer.py) targets the original browser format. It accepts a single-volume ZIP without a ZIP comment, up to 81 MiB including overhead, with an inner bundle up to 80 MiB and each note file up to 256 KiB. Verification uses private temporary storage and never executes the project. A pass does not authenticate the notes or guarantee that a build will work.
 
-该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。如果校验通过且包含项目文件的迁移包丢失了扩展名，给副本补上 `.zip`（例如 `backup.bin.zip`），无需重新压缩。外层 ZIP 超过 80 MiB 或使用已发布的 v1.0.0 时，将副本解压到新文件夹，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。
+该脚本仅随源码提供。检查会使用临时目录，报告不显示文件路径和交接正文。如果校验通过且包含项目文件的迁移包丢失了扩展名，给副本补上 `.zip`（例如 `backup.bin.zip`），无需重新压缩。本分支可直接打开最大 81 MiB 的原始迁移包。使用已发布的 v1.0.0 或遇到旧页面的 80 MiB 限制时，将校验通过的副本解压到新文件夹，单独导入 `project.lifeboat`。校验结果无法证明说明的作者身份或项目可运行性。

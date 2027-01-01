@@ -122,6 +122,8 @@ async function verifyBundle(files, { binary = false } = {}) {
   return { manifest: m, files: out };
 }
 const CONTEXT_FIELDS = ["goal", "decisions", "completed", "pending", "checks"];
+const MAX_TRANSFER = MAXZIP + 1024 * 1024;
+const NOTE_LIMIT = 256 * 1024;
 function normalizeContext(input) {
   let out = {};
   for (let k of CONTEXT_FIELDS) {
@@ -181,7 +183,7 @@ async function makeTransfer(files, report, context) {
 }
 // Match the v1 handoff schema without copying untrusted notes into the editor.
 function handoffReference(sidecar) {
-  if (sidecar.size > 256 * 1024) throw Error("handoff.json 超过 256 KiB");
+  if (sidecar.size > NOTE_LIMIT) throw Error("handoff.json 超过 256 KiB");
   let record;
   try {
     record = strictManifest(sidecar.bytes);
@@ -240,7 +242,7 @@ function handoffReference(sidecar) {
   return bundle;
 }
 
-async function verifyTransfer(files) {
+function transferParts(files) {
   const inner = files.find((f) => f.path === "project.lifeboat");
   const sidecar = files.find((f) => f.path === "handoff.json");
   const markdown = files.find((f) => f.path === "HANDOFF.md");
@@ -250,12 +252,44 @@ async function verifyTransfer(files) {
   if (!inner || !sidecar || !markdown || files.length !== 3) {
     throw Error("迁移包文件不齐或含额外文件。请检查压缩包，确认是否包含完整的迁移记录和救生包。");
   }
+  return { inner, sidecar, markdown };
+}
+
+async function verifyTransfer(files) {
+  const parts = transferParts(files);
+  if (!parts) return null;
+  const { inner, sidecar } = parts;
   const ref = handoffReference(sidecar);
   if (inner.size !== ref.bytes || (await sha256(inner.bytes)) !== ref.sha256) {
     throw Error("project.lifeboat 与 handoff.json 记录的大小或 SHA-256 不符");
   }
-  // Open exactly one level. The binding alone cannot verify the enclosed files.
-  return verifyBundle(await readZip(new Blob([inner.bytes]), true));
+  // Isolate the bound bytes without another Blob copy of a large transfer.
+  // Only the project files need text decoding, after their hashes match.
+  const snapshot = inner.bytes.slice().buffer;
+  const members = parseZipDirectory(snapshot, true, MAXTOTAL);
+  return verifyBundle(await readMembers(members, true));
+}
+
+// Reserve space above the ordinary ZIP limit only for the three-file export.
+// Match the offline checker's directory and note caps before decoding members.
+function transferDirectory(snapshot) {
+  const notTransfer =
+    "普通 ZIP 上限为 80 MiB。请使用原始迁移包。若是改名的救生包，请将副本改回 .lifeboat。";
+  const end = new DataView(snapshot, snapshot.byteLength - 22);
+  if (
+    end.getUint32(0, true) !== 0x06054b50 ||
+    end.getUint16(20, true) !== 0 ||
+    end.getUint16(10, true) !== 3 ||
+    end.getUint32(12, true) > 256 * 1024
+  )
+    throw Error(notTransfer);
+  const members = parseZipDirectory(snapshot, true, MAXZIP);
+  const parts = transferParts(members);
+  if (!parts) throw Error(notTransfer);
+  if (parts.inner.size > MAXZIP) throw Error("迁移包内的救生包超过 80 MiB，请单独导入救生包。");
+  if (parts.sidecar.size > NOTE_LIMIT || parts.markdown.size > NOTE_LIMIT)
+    throw Error("迁移包中的每份交接说明最多为 256 KiB。");
+  return members;
 }
 
 // A root lifeboat.json can also be an ordinary project config. Use the protocol
@@ -277,11 +311,13 @@ function looksLikeBundle(files) {
 }
 
 async function readStandaloneZip(file) {
-  if (file.size > MAXZIP)
+  if (file.size > MAX_TRANSFER)
     throw Error(
-      "ZIP 超过 80 MiB。若是改名的救生包，请将副本改回 .lifeboat。若是迁移包，请先解压，再单独导入 project.lifeboat。",
+      "普通 ZIP 上限为 80 MiB，迁移包上限为 81 MiB。若是改名的救生包，请将副本改回 .lifeboat。",
     );
   const snapshot = await file.arrayBuffer();
+  if (file.size > MAXZIP)
+    return { files: await readMembers(transferDirectory(snapshot), true), bundle: false };
   let members;
   try {
     members = parseZipDirectory(snapshot, false, MAXTOTAL);

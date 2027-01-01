@@ -136,7 +136,32 @@ const run=s=>vm.runInContext(s,ctx);
  Object.defineProperty(folder,'webkitRelativePath',{value:'backup/transfer.zip'});
  ctx.folder = folder;
  assert.equal((await run('readProject([folder])')).files[0].path,'backup/transfer.zip');
- await assert.rejects(run("readProject([{name:'large.zip',size:MAXZIP+1}])"), /先解压/);
+ // A normal browser export can cross the ZIP limit on notes and headers alone.
+ const large = await run(`(async () => {
+   const files = [entry('data.bin', new Uint8Array(MAXZIP - 1024))];
+   const {zip, record} = await makeTransfer(files, scan(files, 'example'), {});
+   const project = await readProject([new File([zip], 'large.zip')]);
+   return [zip.size > MAXZIP, record.bundle.bytes <= MAXZIP, project.transfer,
+     project.files.length, project.files[0].path, project.files[0].size === MAXZIP - 1024];
+ })()`);
+ assert.deepEqual(Array.from(large), [true, true, true, 1, 'data.bin', true]);
+ // Reject the outer limit before reading. Check the special directory rules
+ // on small archives so negative cases don't need full-size allocations.
+ await assert.rejects(run("readProject([{name:'large.zip',size:81*1024*1024+1}])"), /81 MiB/);
+ const checkDirectory = async rows => {
+   ctx.rows = rows;
+   return run("(async()=>transferDirectory(await writeZip(rows).arrayBuffer()))()");
+ };
+ assert.equal((await checkDirectory(entries)).length, 3);
+ await assert.rejects(checkDirectory([row('readme',''), row('a',''), row('b','')]), /80 MiB/);
+ await assert.rejects(checkDirectory([...entries, row('extra/', '')]), /80 MiB/);
+ await assert.rejects(checkDirectory(entries.slice(0,2)), /80 MiB/);
+ for (const name of ['HANDOFF.md','handoff.json']) {
+   await assert.rejects(checkDirectory(replace(name,new Uint8Array(256*1024+1))), /256 KiB/);
+ }
+ ctx.comment = new Uint8Array(await out.zip.arrayBuffer());
+ ctx.comment[ctx.comment.length-2] = 1;
+ await assert.rejects(run("(async()=>transferDirectory(await new Blob([comment,'x']).arrayBuffer()))()"), /80 MiB/);
  if(process.argv[2]){fs.mkdirSync(process.argv[2],{recursive:true});for(const [n,b] of Object.entries(byName))fs.writeFileSync(path.join(process.argv[2],n),b)}
  console.log('PASS handoff: direct ZIP import, inner tamper rejection, exact archive binding, note round-trip, secret omission, status boundaries, validation');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -11,7 +11,7 @@ import warnings
 import zipfile
 from pathlib import Path
 
-from scripts.check_transfer import BROWSER_LIMIT, recovery_hint
+from scripts.check_transfer import BUNDLE_LIMIT, MAX_TRANSFER, recovery_hint
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_transfer.py"
 
@@ -148,20 +148,22 @@ class CheckTransferTests(unittest.TestCase):
 
     def test_renaming_and_browser_limit_are_independent(self):
         renamed = Path("private-download.bin")
-        exact = recovery_hint(renamed, BROWSER_LIMIT)
+        exact = recovery_hint(renamed, BUNDLE_LIMIT)
         self.assertIn(".zip", exact)
         self.assertIn("Select only the ZIP", exact)
         self.assertNotIn("exceeds", exact)
 
-        large = recovery_hint(renamed, BROWSER_LIMIT + 1)
-        self.assertLess(large.index(".zip"), large.index("Extract"))
+        large = recovery_hint(renamed, BUNDLE_LIMIT + 1)
+        self.assertLess(large.index(".zip"), large.index("Select only the ZIP"))
         self.assertIn("project.lifeboat", large)
-        self.assertNotIn("Select only the ZIP", large)
+        self.assertIn("81 MiB", large)
+        self.assertIn("v1.0.0", large)
         self.assertNotIn("private-", large)
 
-        upper = recovery_hint(Path("private-archive.ZIP"), BROWSER_LIMIT + 1)
+        upper = recovery_hint(Path("private-archive.ZIP"), MAX_TRANSFER)
         self.assertNotIn("Add .zip", upper)
-        self.assertIn("Extract", upper)
+        self.assertIn("Select only the ZIP", upper)
+        self.assertIn("81 MiB", upper)
 
     def test_wrong_sidecar_digest_stops_before_integrity_check(self):
         self.check_report(archive(transfer_entries(wrong_digest=True)), "passed", "failed")
